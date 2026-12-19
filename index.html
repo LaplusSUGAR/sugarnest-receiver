@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUGARNEST</title>
+<style>
+  :root { --bg: #0d0f14; --fg: #f2f3f5; --muted: #8b90a0; }
+  * { box-sizing: border-box; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+    font-family: "Noto Sans KR", "Google Sans", Roboto, sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; padding: 16px; gap: 12px; }
+  header { display: flex; justify-content: space-between; align-items: center; font-size: 15px; color: var(--muted); }
+  #status::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+    margin-right: 6px; background: #e0a800; vertical-align: middle; }
+  #status.on::before { background: #2ecc71; }
+  #grid { flex: 1; display: grid; gap: 12px; }
+  .btn { border: 0; border-radius: 20px; color: var(--fg); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 8px; font: inherit; font-size: 20px; font-weight: 600;
+    transition: transform .08s, filter .08s; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+  .btn .icon { font-size: 44px; line-height: 1; }
+  .btn:active, .btn.pressed { transform: scale(.94); filter: brightness(1.3); }
+  .btn.ok { outline: 3px solid #2ecc71; }
+  .btn.fail { outline: 3px solid #e74c3c; }
+  .empty { border-radius: 20px; background: rgba(255,255,255,.03); }
+  #hint { margin: auto; color: var(--muted); font-size: 20px; }
+</style>
+</head>
+<body>
+<header><span>SUGARNEST</span><span id="status">연결 대기</span></header>
+<main id="grid"><div id="hint">PC에서 덱을 기다리는 중...</div></main>
+
+<script>
+(() => {
+  const NS = "urn:x-cast:dev.sugarnest.v1";
+  const grid = document.getElementById("grid");
+  const status = document.getElementById("status");
+  const inCast = /CrKey/.test(navigator.userAgent);
+  let send;
+
+  function setStatus(text, on) { status.textContent = text; status.classList.toggle("on", !!on); }
+
+  function onMessage(msg) {
+    if (!msg || typeof msg !== "object") return;
+    if (msg.type === "deck") render(msg.deck);
+    if (msg.type === "result") flash(msg.id, msg.ok);
+  }
+
+  function flash(id, ok) {
+    const el = grid.querySelector(`[data-id="${CSS.escape(String(id))}"]`);
+    if (!el) return;
+    const cls = ok ? "ok" : "fail";
+    el.classList.add(cls);
+    setTimeout(() => el.classList.remove(cls), 400);
+  }
+
+  function render(deck) {
+    grid.innerHTML = "";
+    grid.style.gridTemplateColumns = `repeat(${deck.cols}, 1fr)`;
+    grid.style.gridTemplateRows = `repeat(${deck.rows}, 1fr)`;
+    const total = deck.cols * deck.rows;
+    for (let i = 0; i < total; i++) {
+      const b = deck.buttons[i];
+      if (!b) { const e = document.createElement("div"); e.className = "empty"; grid.appendChild(e); continue; }
+      const el = document.createElement("button");
+      el.className = "btn";
+      el.dataset.id = b.id;
+      el.style.background = b.color;
+      const icon = document.createElement("span"); icon.className = "icon"; icon.textContent = b.icon || "";
+      const label = document.createElement("span"); label.textContent = b.label;
+      el.append(icon, label);
+      el.addEventListener("click", () => send({ type: "tap", id: b.id }));
+      grid.appendChild(el);
+    }
+    setStatus("연결됨", true);
+  }
+
+  if (inCast) {
+    // Nest Hub 안: PC와는 Cast 사용자 정의 채널로만 대화한다.
+    const s = document.createElement("script");
+    s.src = "https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js";
+    s.onload = () => {
+      const ctx = cast.framework.CastReceiverContext.getInstance();
+      ctx.addCustomMessageListener(NS, (e) => onMessage(e.data));
+      ctx.addEventListener(cast.framework.system.EventType.SENDER_CONNECTED, () => {
+        setStatus("PC 연결됨", true);
+        send({ type: "ready" });
+      });
+      ctx.addEventListener(cast.framework.system.EventType.SENDER_DISCONNECTED, () => setStatus("PC 연결 끊김", false));
+      send = (m) => ctx.sendCustomMessage(NS, undefined, m);
+      const opts = new cast.framework.CastReceiverOptions();
+      opts.disableIdleTimeout = true;       // 미디어 없이도 앱이 스스로 닫히지 않게
+      opts.skipPlayersLoad = true;          // 미디어 플레이어 불필요
+      opts.customNamespaces = { [NS]: cast.framework.system.MessageType.JSON };
+      ctx.start(opts);
+    };
+    document.head.appendChild(s);
+  } else {
+    // PC 브라우저 테스트: 로컬 서버의 /api/message로 같은 메시지를 보낸다.
+    send = async (m) => {
+      try {
+        const r = await fetch("/api/message", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(m) });
+        onMessage(await r.json());
+      } catch (err) { setStatus("서버 연결 실패", false); }
+    };
+    setStatus("로컬 테스트", false);
+    send({ type: "ready" });
+  }
+})();
+</script>
+</body>
+</html>
