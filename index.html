@@ -8,15 +8,24 @@
   :root {
     --bg: #0b0e14; --tile: #161b25; --tile-hi: #1d2431; --line: #252c3a;
     --fg: #f2f4f8; --muted: #8b93a7; --accent: #7cc4ff; --good: #3ddc84; --warn: #ffb547; --bad: #ff5d5d;
+    /* Music 탭 색: 앨범 아트에서 뽑아 바꾼다 (r,g,b) */
+    --c1rgb: 124,196,255; --c2rgb: 123,92,255;
   }
   * { box-sizing: border-box; -webkit-user-select: none; user-select: none; touch-action: none; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+  html { background: var(--bg); }
+  html, body { margin: 0; height: 100%; color: var(--fg);
     font-family: "Noto Sans KR", "Google Sans", Roboto, sans-serif; overflow: hidden; }
   body { display: flex; flex-direction: column; padding: 12px 12px 8px; gap: 10px; }
   svg { display: block; }
   #conn { position: fixed; top: 4px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); z-index: 20; }
   #conn.on { background: var(--good); opacity: .6; }
   #main { flex: 1; min-height: 0; position: relative; }
+  /* Music 탭 배경 빛: 앨범 색으로 물든다. 그림 대신 그라데이션만 써서 가볍게 */
+  #glow { position: fixed; inset: 0; z-index: -1; opacity: 0; transition: opacity .6s;
+    background: radial-gradient(120% 90% at 18% 22%, rgba(var(--c1rgb), .34), transparent 60%),
+                radial-gradient(90% 80% at 92% 82%, rgba(var(--c2rgb), .26), transparent 60%); }
+  body.musicbg #glow { opacity: 1; }
+  body.musicbg:not(.playing) #glow { opacity: .45; }
   .tab { position: absolute; inset: 0; display: none; gap: 10px; }
   .tab.active { display: flex; }
   .tab.home { flex-direction: row; }
@@ -30,11 +39,29 @@
     font: inherit; padding: 6px; min-width: 0; min-height: 0; overflow: hidden; transition: transform .08s, background .08s; }
   .btn .icon { width: 40px; height: 40px; color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 34px; line-height: 1; }
   .btn .icon svg { width: 100%; height: 100%; }
+  .btn .label:empty { display: none; }
   .btn .label { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .btn.pressed { transform: scale(.95); background: var(--tile-hi); }
   .btn.ok { border-color: var(--good); }
   .btn.fail { border-color: var(--bad); }
   .empty { border-radius: 12px; }
+
+  /* 묶음: 비슷한 버튼끼리 색 테두리로 묶는다 (--grgb = 묶음 색) */
+  .groups { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+  .groups.row { flex-direction: row; }
+  .grp { --grgb: 124,196,255; flex: 1 1 0; min-width: 0; min-height: 0; display: grid; gap: 6px; padding: 7px; border-radius: 18px;
+    background: rgba(var(--grgb), .07); border: 1px solid rgba(var(--grgb), .38); }
+  .grp.plain { background: none; border: 0; padding: 0; gap: 8px; }
+  .grp.accent { --grgb: var(--c1rgb); }
+  .btn.on { background: rgba(var(--grgb), .2); border-color: rgb(var(--grgb)); }
+  .btn.on .icon { color: rgb(var(--grgb)) !important; }
+  .tab.home .left { width: 33%; flex: none; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .tab.home .left .clock { width: auto; flex: 1; min-height: 0; }
+  .tab.home .left .clock .time { font-size: 96px; }
+  .tab.home .left .grp { flex: none; height: 15%; }
+  .tab.home .left .btn { flex-direction: row; gap: 14px; }
+  .tab.home .left .btn .icon { width: 34px; height: 34px; }
+  .tab.home .left .btn .label { font-size: 16px; }
 
   /* Home 위젯: 날짜·시계·날씨 */
   .clock { width: 41%; flex: none; border-radius: 14px; border: 1px solid #263552; padding: 16px; display: flex; flex-direction: column;
@@ -45,22 +72,45 @@
   .clock .weather b { color: var(--fg); font-size: 24px; }
   .clock .weather .wicon { width: 26px; height: 26px; color: #ffd36b; }
 
-  /* Music 위젯: 지금 재생 중 */
-  .np { height: 40%; flex: none; min-height: 0; border-radius: 14px; border: 1px solid var(--line); padding: 12px; display: flex; gap: 16px;
-    align-items: center; background: #0f131b; position: relative; overflow: hidden; }
-  .np .bgart { position: absolute; inset: -30px; background-size: cover; background-position: center; filter: blur(30px) brightness(.32); }
-  .np > *:not(.bgart) { position: relative; }
-  .np .art { height: 100%; aspect-ratio: 1; border-radius: 10px; background: #1e2430 center/cover no-repeat; flex: none;
-    display: flex; align-items: center; justify-content: center; color: #4c566b; }
+  /* Music 위젯: 지금 재생 중. 앨범 색(--c1rgb, --c2rgb)으로 물들고, 재생 중이면 움직인다 */
+  .tab.music .groups.row { flex: .62 1 0; }
+  .tab.music .btn { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.12); border-radius: 16px; }
+  .tab.music .btn .icon { color: #fff; }
+  .tab.music .grp.plain .btn .icon { width: 44px; height: 44px; }
+  .btn.accent { background: linear-gradient(135deg, rgb(var(--c1rgb)), rgb(var(--c2rgb))) !important; border: 0 !important;
+    box-shadow: 0 0 30px rgba(var(--c1rgb), .55); transition: box-shadow .4s; }
+  .btn.accent .icon { width: 54px !important; height: 54px !important; color: #fff !important; }
+  body:not(.playing) .btn.accent { box-shadow: none; }
+  .tab.music .grp .btn.on { background: rgba(var(--grgb), .28); border-color: rgb(var(--grgb)); }
+  .np { flex: 1.25 1 0; min-height: 0; border-radius: 20px; border: 1px solid rgba(255,255,255,.08); padding: 14px 18px; display: flex; gap: 24px;
+    align-items: center; background: rgba(0,0,0,.28); overflow: hidden; }
+  .np .art { height: 100%; max-height: 250px; aspect-ratio: 1; border-radius: 18px; background: #1e2430 center/cover no-repeat; flex: none;
+    display: flex; align-items: center; justify-content: center; color: #4c566b;
+    box-shadow: 0 0 56px rgba(var(--c1rgb), .55), 0 0 0 2px rgba(255,255,255,.12); transition: box-shadow .6s, filter .6s; }
   .np .art svg { width: 44%; height: 44%; }
-  .np .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .np .state { font-size: 12px; color: var(--accent); font-weight: 700; letter-spacing: .5px; }
-  .np .title { font-size: 26px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .np .artist { font-size: 18px; color: #d9dde7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.playing .np .art { animation: breathe 4s ease-in-out infinite; }
+  body:not(.playing) .np .art { box-shadow: 0 0 0 2px rgba(255,255,255,.08); filter: saturate(.45) brightness(.8); }
+  @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
+  .np .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .np .state { align-self: flex-start; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+    background: rgba(var(--c1rgb), .2); color: rgb(var(--c1rgb)); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np .state:empty { display: none; }
+  .np .title { font-size: 34px; font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .np .artist { font-size: 19px; color: #d9dde7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .np .album { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .np .prog { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #c3c7d4; font-variant-numeric: tabular-nums; margin-top: 8px; }
-  .np .bar { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.15); overflow: hidden; }
-  .np .bar > div { height: 100%; width: 0; background: var(--accent); border-radius: 3px; }
+  .np .eq { display: flex; align-items: flex-end; gap: 4px; height: 40px; margin-top: 4px; }
+  .np .eq i { width: 7px; height: 100%; border-radius: 3px; transform-origin: bottom; transform: scaleY(.12);
+    background: linear-gradient(rgb(var(--c1rgb)), rgb(var(--c2rgb))); }
+  body.playing .np .eq i { animation: eq .9s ease-in-out infinite alternate; }
+  @keyframes eq { from { transform: scaleY(.15); } to { transform: scaleY(1); } }
+  .np .prog { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+  .np .bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.12); position: relative; }
+  .np .bar > div { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 4px;
+    background: linear-gradient(90deg, rgb(var(--c2rgb)), rgb(var(--c1rgb))); box-shadow: 0 0 12px rgba(var(--c1rgb), .8); }
+  .np .bar > div::after { content: ""; position: absolute; right: -9px; top: -5px; width: 18px; height: 18px; border-radius: 50%; background: #fff;
+    box-shadow: 0 0 10px rgb(var(--c1rgb)); }
+  .np .times { display: flex; justify-content: space-between; font-size: 13px; color: #aab3c5; font-variant-numeric: tabular-nums; }
 
   /* 하단 하드웨어 상태바: 이름·온도 / 큰 수치 / 보조 수치, 뒤에 그래프 */
   #bar { height: 72px; flex: none; display: grid; grid-template-columns: repeat(6, 1fr) 96px; grid-template-rows: minmax(0, 1fr); gap: 6px; }
@@ -84,9 +134,13 @@
   /* 볼륨 믹서 */
   #mixer { position: fixed; inset: 0; background: rgba(4,6,10,.72); display: none; align-items: center; justify-content: center; z-index: 10; }
   #mixer.open { display: flex; }
-  .mx { width: 760px; max-height: 520px; border-radius: 16px; background: #121722; border: 1px solid var(--line); padding: 14px 18px 16px;
+  .mx { width: 760px; max-height: 560px; border-radius: 16px; background: #121722; border: 1px solid var(--line); padding: 14px 18px 16px;
     display: flex; flex-direction: column; gap: 6px; box-shadow: 0 12px 40px rgba(0,0,0,.6); }
   .mx header { display: flex; align-items: center; justify-content: space-between; font-size: 18px; font-weight: 800; margin-bottom: 4px; }
+  .mx .pager { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .mx .pg { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--tile); color: var(--fg); padding: 9px; }
+  .mx .pg[disabled] { opacity: .25; }
+  .mrow .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--good); margin-left: 6px; vertical-align: middle; }
   .mx .close { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--tile); color: var(--fg); padding: 9px; }
   .mx .rows { overflow: hidden; display: flex; flex-direction: column; gap: 6px; }
   .mrow { display: grid; grid-template-columns: 44px 150px 1fr 52px; align-items: center; gap: 12px; height: 54px;
@@ -105,6 +159,7 @@
 </style>
 </head>
 <body>
+<div id="glow"></div>
 <div id="conn" title="PC 연결 상태"></div>
 <main id="main"><div id="hint">PC에서 덱을 기다리는 중...</div></main>
 <footer id="bar">
@@ -118,7 +173,7 @@
 </footer>
 <div id="mixer">
   <div class="mx">
-    <header><span>볼륨 믹서</span><button class="close" data-hit="mixer-close" data-icon="x"></button></header>
+    <header><span>볼륨 믹서</span><span class="pager"><button class="pg" data-hit="mixer-prev" data-icon="chev-left"></button><span id="mxpage"></span><button class="pg" data-hit="mixer-next" data-icon="chev-right"></button><button class="close" data-hit="mixer-close" data-icon="x"></button></span></header>
     <div class="rows" id="mxrows"></div>
   </div>
 </div>
@@ -140,6 +195,8 @@
     volume: '<path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"/>',
     "volume-off": '<path d="M15 8a5 5 0 0 1 1.912 4.934m-1.377 2.602a5 5 0 0 1 -.535 .464"/><path d="M17.7 5a9 9 0 0 1 2.362 11.086m-1.676 2.299a9 9 0 0 1 -.686 .615"/><path d="M9.069 5.054l.431 -.554a.8 .8 0 0 1 1.5 .5v2m0 4v8a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l1.294 -1.664"/><path d="M3 3l18 18"/>',
     x: '<path d="M18 6l-12 12"/><path d="M6 6l12 12"/>',
+    "chev-left": '<path d="M15 6l-6 6l6 6"/>',
+    "chev-right": '<path d="M9 6l6 6l-6 6"/>',
     music: '<path d="M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M9 17v-13h10v13"/><path d="M9 8h10"/>',
     sun: '<path d="M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"/>',
     cloud: '<path d="M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 1.927 -1.551 3.487 -3.465 3.487h-11.878"/>',
@@ -178,30 +235,58 @@
   function showTab(id) {
     if (!deck || !deck.tabs.some((t) => t.id === id)) id = deck.default_tab || deck.tabs[0].id;
     currentTab = id;
-    for (const t of main.querySelectorAll(".tab")) t.classList.toggle("active", t.dataset.tab === id);
+    let music = false;
+    for (const t of main.querySelectorAll(".tab")) {
+      t.classList.toggle("active", t.dataset.tab === id);
+      if (t.dataset.tab === id) music = t.dataset.widget === "now_playing";
+    }
+    document.body.classList.toggle("musicbg", music);
   }
 
+  const playingSvg = new Map();  // 재생 중에 바꿔 보여 줄 아이콘 (버튼 id → svg)
+  function makeBtn(b) {
+    const btn = el("button", "btn" + (b.accent ? " accent" : ""));
+    btn.dataset.id = b.id;
+    btn.dataset.hit = "button";
+    if (b.goto) btn.dataset.goto = b.goto;
+    if (b.local) btn.dataset.local = "1";
+    if (b.match) btn.dataset.match = b.match.toLowerCase();
+    const icon = el("span", "icon");
+    // svg는 PC가 자체 아이콘 묶음(Tabler)에서 만든 것만 온다. 그 밖의 값은 글자로 넣는다.
+    if (b.svg) icon.innerHTML = b.svg; else icon.textContent = b.icon || "";
+    if (b.svg && b.svg_playing) { playingSvg.set(b.id, [b.svg, b.svg_playing]); btn.dataset.alt = "1"; }
+    if (b.color) icon.style.color = b.color;
+    btn.append(icon, el("span", "label", b.label));
+    return btn;
+  }
   function buildGrid(tab) {
     const grid = el("div", "grid");
     grid.style.gridTemplateColumns = `repeat(${tab.cols}, minmax(0, 1fr))`;
     grid.style.gridTemplateRows = `repeat(${tab.rows}, minmax(0, 1fr))`;
     for (let i = 0; i < tab.cols * tab.rows; i++) {
       const b = tab.buttons[i];
-      if (!b) { grid.appendChild(el("div", "empty")); continue; }
-      const btn = el("button", "btn");
-      btn.dataset.id = b.id;
-      btn.dataset.hit = "button";
-      if (b.goto) btn.dataset.goto = b.goto;
-      if (b.local) btn.dataset.local = "1";
-      const icon = el("span", "icon");
-      // svg는 PC가 자체 아이콘 묶음(Tabler)에서 만든 것만 온다. 그 밖의 값은 글자로 넣는다.
-      if (b.svg) icon.innerHTML = b.svg; else icon.textContent = b.icon || "";
-      if (b.color) icon.style.color = b.color;
-      btn.append(icon, el("span", "label", b.label));
-      grid.appendChild(btn);
+      grid.appendChild(b ? makeBtn(b) : el("div", "empty"));
     }
     return grid;
   }
+  const hexRgb = (h) => /^#[0-9a-f]{6}$/i.test(h) ? [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(",") : null;
+  function buildGroup(g, flow) {
+    const box = el("div", "grp" + (!g.color ? " plain" : g.color === "accent" ? " accent" : ""));
+    const rgb = hexRgb(g.color || "");
+    if (rgb) box.style.setProperty("--grgb", rgb);
+    const n = Math.max(1, g.buttons.length), cols = Math.min(g.cols || n, n), rows = Math.ceil(n / cols);
+    box.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+    box.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+    box.style.flexGrow = g.weight || (flow === "row" ? n : 1);
+    for (const b of g.buttons) box.appendChild(b ? makeBtn(b) : el("div", "empty"));
+    return box;
+  }
+  function buildGroups(t) {
+    const box = el("div", "groups" + (t.flow === "row" ? " row" : ""));
+    for (const g of t.groups) box.appendChild(buildGroup(g, t.flow));
+    return box;
+  }
+  const buttonsOf = (t) => (t.groups ? buildGroups(t) : buildGrid(t));
 
   function buildClock() {
     const w = el("section", "clock");
@@ -216,10 +301,13 @@
     const meta = el("div", "meta");
     const prog = el("div", "prog");
     const bar = el("div", "bar"); bar.append(el("div"));
-    prog.append(el("span", "pos", "0:00"), bar, el("span", "dur", "0:00"));
-    meta.append(el("div", "state", ""), el("div", "title", "재생 중인 음악 없음"), el("div", "artist", ""), el("div", "album", ""), prog);
+    const times = el("div", "times"); times.append(el("span", "pos", "0:00"), el("span", "dur", "0:00"));
+    prog.append(bar, times);
+    const eq = el("div", "eq");
+    for (let i = 0; i < 14; i++) { const b = el("i"); b.style.animationDelay = `${-((i * 0.37) % 0.9).toFixed(2)}s`; b.style.animationDuration = `${0.7 + ((i * 0.13) % 0.5)}s`; eq.append(b); }
+    meta.append(el("div", "state", ""), el("div", "title", "재생 중인 음악 없음"), el("div", "artist", ""), el("div", "album", ""), eq, prog);
     const art = el("div", "art"); art.innerHTML = svgIcon("music");
-    np.append(el("div", "bgart"), art, meta);
+    np.append(art, meta);
     return np;
   }
 
@@ -229,12 +317,21 @@
     if (typeof deck.utc_offset_min === "number") utcOffsetMin = deck.utc_offset_min;
     weatherCfg = deck.weather || null;
     main.innerHTML = "";
+    playingSvg.clear();
     for (const t of deck.tabs) {
       const tab = el("div", "tab");
       tab.dataset.tab = t.id;
-      if (t.widget === "clock_weather") { tab.classList.add("home"); tab.append(buildGrid(t), buildClock()); }
-      else if (t.widget === "now_playing") { tab.classList.add("music"); tab.append(buildNowPlaying(), buildGrid(t)); }
-      else { tab.classList.add("music"); tab.append(buildGrid(t)); }
+      tab.dataset.widget = t.widget || "";
+      if (t.widget === "clock_weather" && t.groups) {
+        // 왼쪽: 시계·날씨와 그 아래 묶음 / 오른쪽: 버튼 묶음들
+        const left = el("div", "left");
+        left.append(buildClock());
+        if (t.side) { const sg = buildGroup(t.side, "column"); sg.style.flexGrow = ""; left.append(sg); }
+        tab.classList.add("home"); tab.append(left, buildGroups(t));
+      }
+      else if (t.widget === "clock_weather") { tab.classList.add("home"); tab.append(buildGrid(t), buildClock()); }
+      else if (t.widget === "now_playing") { tab.classList.add("music"); tab.append(buildNowPlaying(), buttonsOf(t)); }
+      else { tab.classList.add("music"); tab.append(buttonsOf(t)); }
       main.appendChild(tab);
     }
     showTab(currentTab);
@@ -267,6 +364,8 @@
       if (!t.dataset.local) send({ type: "tap", id: t.dataset.id, via });
     } else if (kind === "mixer-open") openMixer(true);
     else if (kind === "mixer-close") openMixer(false);
+    else if (kind === "mixer-prev") { mixerPage = Math.max(0, mixerPage - 1); drawMixer(); }
+    else if (kind === "mixer-next") { mixerPage += 1; drawMixer(); }
     else if (kind === "mute") {
       const app = t.dataset.app;
       send(app === "master" ? { type: "volume", toggle_mute: true } : { type: "volume", app: Number(app), toggle_mute: true });
@@ -362,19 +461,69 @@
   }
   const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
   function drawMedia() {
+    const m = media && media.active ? media : null;
+    const playing = !!(m && m.status === "playing");
+    document.body.classList.toggle("playing", playing);
     for (const np of main.querySelectorAll(".np")) {
-      const m = media && media.active ? media : null;
       np.querySelector(".title").textContent = m ? m.title : "재생 중인 음악 없음";
       np.querySelector(".artist").textContent = m ? m.artist : "";
-      np.querySelector(".album").textContent = m ? [m.album, m.app].filter(Boolean).join(" · ") : "";
-      np.querySelector(".state").textContent = !m ? "" : m.status === "playing" ? "재생 중" : m.status === "paused" ? "일시정지" : m.status;
+      np.querySelector(".album").textContent = m ? m.album || "" : "";
+      const st = !m ? "" : m.status === "playing" ? "● 재생 중" : m.status === "paused" ? "일시정지" : m.status;
+      np.querySelector(".state").textContent = m ? [st, m.app].filter(Boolean).join(" · ") : "";
       const art = np.querySelector(".art");
       art.style.backgroundImage = m && thumb ? `url("${thumb}")` : "";
       art.innerHTML = m && thumb ? "" : svgIcon("music");
-      np.querySelector(".bgart").style.backgroundImage = m && thumb ? `url("${thumb}")` : "";
       np.querySelector(".prog").style.visibility = m && m.duration > 0 ? "" : "hidden";
     }
+    // 재생/일시정지 버튼 아이콘 바꾸기
+    for (const b of main.querySelectorAll(".btn[data-alt]")) {
+      const pair = playingSvg.get(b.dataset.id);
+      const want = playing ? 1 : 0;
+      if (pair && b.dataset.showing !== String(want)) { b.querySelector(".icon").innerHTML = pair[want]; b.dataset.showing = String(want); }
+    }
+    updatePalette(m && thumb);
     drawProgress();
+  }
+
+  // 앨범 아트에서 화면을 물들일 두 색을 뽑는다 (16x16으로 줄여 선명한 색 위주로)
+  const DEFAULT_PAL = ["124,196,255", "123,92,255"];
+  let palFor = undefined;
+  function setPal(p) { const r = document.documentElement.style; r.setProperty("--c1rgb", p[0]); r.setProperty("--c2rgb", p[1]); }
+  function hsl2rgb(h, s, l) {
+    const f = (n) => { const k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+    return `${f(0)},${f(8)},${f(4)}`;
+  }
+  function updatePalette(src) {
+    if (src === palFor) return;
+    palFor = src;
+    if (!src) return setPal(DEFAULT_PAL);
+    const img = new Image();
+    img.onload = () => {
+      if (palFor !== src) return;
+      try {
+        const c = document.createElement("canvas"); c.width = c.height = 16;
+        const x = c.getContext("2d"); x.drawImage(img, 0, 0, 16, 16);
+        const d = x.getImageData(0, 0, 16, 16).data;
+        const px = [];
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
+          const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dl = mx - mn;
+          if (dl < 0.08) continue;  // 회색은 건너뜀
+          const s = dl / (1 - Math.abs(2 * l - 1));
+          let h = mx === r ? ((g - b) / dl) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4;
+          h = (h * 60 + 360) % 360;
+          px.push({ h, score: s * (1 - Math.abs(l - 0.5) * 1.4) });
+        }
+        if (!px.length) return setPal(DEFAULT_PAL);
+        px.sort((a, b) => b.score - a.score);
+        const h1 = px[0].h;
+        const other = px.find((p) => { const dh = Math.abs(p.h - h1); return Math.min(dh, 360 - dh) > 35; });
+        const h2 = other ? other.h : (h1 + 40) % 360;
+        // 어두운 화면 위에서 빛나 보이도록 채도·밝기를 맞춘다
+        setPal([hsl2rgb(h1, 0.85, 0.66), hsl2rgb(h2, 0.75, 0.6)]);
+      } catch (e) { setPal(DEFAULT_PAL); }
+    };
+    img.src = src;
   }
   function drawProgress() {
     if (!media || !media.active || !(media.duration > 0)) return;
@@ -390,7 +539,8 @@
   setInterval(drawProgress, 500);
 
   // ---------- 음량과 볼륨 믹서 ----------
-  let volume = null, mixerApps = [], mixerOpen = false, mixerTimer = null;
+  let volume = null, mixerApps = [], mixerOpen = false, mixerTimer = null, mixerPage = 0;
+  const PER_PAGE = 6;
   function onVolume(v) { volume = v; drawVolume(); }
   function drawVolume() {
     const pct = volume ? Math.round(volume.level * 100) : null;
@@ -398,6 +548,9 @@
     const vc = document.getElementById("vcell");
     vc.classList.toggle("muted", !!(volume && volume.muted));
     vc.querySelector(".vi").innerHTML = svgIcon(volume && volume.muted ? "volume-off" : "volume");
+    // 지금 쓰는 소리 출력 장치 버튼에 불 켜기
+    const dev = ((volume && volume.device) || "").toLowerCase();
+    for (const b of main.querySelectorAll(".btn[data-match]")) b.classList.toggle("on", !!dev && dev.includes(b.dataset.match));
     if (mixerOpen && !dragging) drawMixer();
   }
   function openMixer(open) {
@@ -405,6 +558,7 @@
     document.getElementById("mixer").classList.toggle("open", open);
     clearInterval(mixerTimer);
     if (open) {
+      mixerPage = 0;
       send({ type: "mixer_open" });
       mixerTimer = setInterval(() => send({ type: "mixer_open" }), 10000);  // 열려 있는 동안 앱 목록을 계속 받는다
       drawMixer();
@@ -419,12 +573,14 @@
     row.querySelector(".pct").textContent = `${pct}%`;
     row.querySelector(".mute").innerHTML = svgIcon(muted ? "volume-off" : "volume");
   }
-  function mixerRow(app, name, level, muted, master) {
+  function mixerRow(app, name, level, muted, master, active) {
     const row = el("div", "mrow" + (master ? " master" : ""));
     const mute = el("button", "mute"); mute.dataset.hit = "mute"; mute.dataset.app = app;
     const slider = el("div", "slider"); slider.dataset.hit = "slider"; slider.dataset.app = app;
     const track = el("div", "track"); track.append(el("div", "fill"), el("div", "knob")); slider.append(track);
-    row.append(mute, el("div", "nm", name), slider, el("div", "pct"));
+    const nm = el("div", "nm", name);
+    if (active) { const d = el("span", "dot"); d.title = "소리 나는 중"; nm.append(d); }
+    row.append(mute, nm, slider, el("div", "pct"));
     drawSlider(row, level, muted);
     return row;
   }
@@ -432,9 +588,17 @@
     const rows = document.getElementById("mxrows");
     rows.innerHTML = "";
     rows.append(mixerRow("master", "전체 음량", volume ? volume.level : 0, volume && volume.muted, true));
-    const apps = mixerApps.slice(0, 7);
+    // 앱이 많으면 페이지로 나눈다 (소리 내는 앱이 앞에 온다)
+    const pages = Math.max(1, Math.ceil(mixerApps.length / PER_PAGE));
+    mixerPage = Math.min(mixerPage, pages - 1);
+    const apps = mixerApps.slice(mixerPage * PER_PAGE, (mixerPage + 1) * PER_PAGE);
     if (!apps.length) rows.append(el("div", "none", "소리를 내는 앱이 없어요"));
-    for (const a of apps) rows.append(mixerRow(String(a.id), a.name, a.level, a.muted, false));
+    for (const a of apps) rows.append(mixerRow(String(a.id), a.name, a.level, a.muted, false, a.active));
+    document.getElementById("mxpage").textContent = pages > 1 ? `${mixerPage + 1} / ${pages}` : "";
+    for (const [sel, off] of [["mixer-prev", mixerPage === 0], ["mixer-next", mixerPage >= pages - 1]]) {
+      const b = document.querySelector(`[data-hit="${sel}"]`);
+      b.disabled = off; b.style.visibility = pages > 1 ? "" : "hidden";
+    }
   }
 
   // ---------- 하드웨어 상태바 ----------
