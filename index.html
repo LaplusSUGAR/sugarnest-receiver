@@ -5,81 +5,424 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SUGARNEST</title>
 <style>
-  :root { --bg: #0d0f14; --fg: #f2f3f5; --muted: #8b90a0; }
-  * { box-sizing: border-box; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  :root { --bg: #0b0d12; --panel: #151925; --fg: #f2f3f5; --muted: #8b90a0; --line: #262b3a; --accent: #7cc4ff; }
+  * { box-sizing: border-box; -webkit-user-select: none; user-select: none; touch-action: none; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
     font-family: "Noto Sans KR", "Google Sans", Roboto, sans-serif; overflow: hidden; }
-  body { display: flex; flex-direction: column; padding: 16px; gap: 12px; }
-  header { display: flex; justify-content: space-between; align-items: center; font-size: 15px; color: var(--muted); }
-  #status::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%;
-    margin-right: 6px; background: #e0a800; vertical-align: middle; }
-  #status.on::before { background: #2ecc71; }
-  #grid { flex: 1; display: grid; gap: 12px; }
-  .btn { border: 0; border-radius: 20px; color: var(--fg); display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 8px; font: inherit; font-size: 20px; font-weight: 600;
-    transition: transform .08s, filter .08s; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
-  .btn .icon { font-size: 44px; line-height: 1; }
-  .btn:active, .btn.pressed { transform: scale(.94); filter: brightness(1.3); }
+  body { display: flex; flex-direction: column; padding: 10px 10px 6px; gap: 8px; }
+  #conn { position: fixed; top: 4px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: #e0a800; z-index: 5; }
+  #conn.on { background: #2ecc71; }
+  #main { flex: 1; min-height: 0; position: relative; }
+  .tab { position: absolute; inset: 0; display: none; gap: 10px; }
+  .tab.active { display: flex; }
+  .tab.home { flex-direction: row; }
+  .tab.music { flex-direction: column; }
+  .grid { display: grid; gap: 8px; flex: 1; min-height: 0; min-width: 0; }
+  .btn { border: 0; border-radius: 14px; color: var(--fg); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 4px; font: inherit; font-size: 15px; font-weight: 600;
+    transition: transform .08s, filter .08s; box-shadow: 0 3px 10px rgba(0,0,0,.35); padding: 6px; min-width: 0; overflow: hidden; }
+  .btn .icon { font-size: 34px; line-height: 1; }
+  .btn .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .btn.pressed { transform: scale(.94); filter: brightness(1.35); }
   .btn.ok { outline: 3px solid #2ecc71; }
   .btn.fail { outline: 3px solid #e74c3c; }
-  .empty { border-radius: 20px; background: rgba(255,255,255,.03); }
-  #hint { margin: auto; color: var(--muted); font-size: 20px; }
+  .empty { border-radius: 14px; background: rgba(255,255,255,.03); }
+  #hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 20px; }
+
+  /* Home 위젯: 날짜·시계·날씨 */
+  .clock { width: 40%; border-radius: 18px; padding: 18px 22px; display: flex; flex-direction: column; justify-content: center;
+    background: linear-gradient(160deg, #1b2a55 0%, #101a38 60%, #0b1230 100%); box-shadow: 0 3px 10px rgba(0,0,0,.35); }
+  .clock .date { color: var(--accent); font-size: 22px; font-weight: 600; }
+  .clock .time { font-size: 104px; font-weight: 700; line-height: 1.05; letter-spacing: 2px; font-variant-numeric: tabular-nums; }
+  .clock .weather { color: var(--accent); font-size: 28px; font-weight: 600; display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .clock .weather .wicon { font-size: 40px; }
+  .clock .weather .wname { font-size: 18px; color: #9fb3d9; }
+
+  /* Music 위젯: 지금 재생 중 */
+  .np { height: 44%; min-height: 0; border-radius: 18px; padding: 12px 16px; display: flex; gap: 16px; align-items: center;
+    background: linear-gradient(135deg, #1d1530 0%, #111522 100%); box-shadow: 0 3px 10px rgba(0,0,0,.35); position: relative; overflow: hidden; }
+  .np .bgart { position: absolute; inset: -20px; background-size: cover; background-position: center; filter: blur(28px) brightness(.35); opacity: .9; }
+  .np > *:not(.bgart) { position: relative; }
+  .np .art { height: 100%; aspect-ratio: 1; border-radius: 12px; background: #222838 center/cover no-repeat;
+    display: flex; align-items: center; justify-content: center; font-size: 56px; color: #4b5266; flex: none; }
+  .np .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .np .title { font-size: 28px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np .artist { font-size: 19px; color: #d6d9e3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np .album { font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np .prog { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #c3c7d4; font-variant-numeric: tabular-nums; margin-top: 4px; }
+  .np .bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,.15); overflow: hidden; }
+  .np .bar > div { height: 100%; width: 0; background: #fff; border-radius: 3px; }
+  .np .state { font-size: 14px; color: var(--muted); }
+  .vol { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+  .vol .slider { flex: 1; height: 34px; position: relative; display: flex; align-items: center; }
+  .vol .track { width: 100%; height: 8px; border-radius: 4px; background: rgba(255,255,255,.18); position: relative; }
+  .vol .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--accent); }
+  .vol .knob { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+  .vol .pct { width: 48px; text-align: right; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .vol .vicon { font-size: 22px; width: 30px; text-align: center; }
+  .vol.muted .fill { background: #777; }
+
+  /* 하단 하드웨어 상태바 */
+  #bar { height: 74px; flex: none; display: grid; grid-template-columns: repeat(6, 1fr) 118px; gap: 8px; }
+  .cell { min-width: 0; display: flex; flex-direction: column; font-size: 11px; color: #c9ccd6; }
+  .cell .top { display: flex; gap: 6px; white-space: nowrap; overflow: hidden; height: 15px; }
+  .cell .top b { color: var(--fg); font-weight: 600; }
+  .cell canvas { width: 100%; flex: 1; min-height: 0; display: block; background: rgba(255,255,255,.04); border-radius: 3px; }
+  .cell .val { text-align: center; white-space: nowrap; overflow: hidden; height: 15px; font-variant-numeric: tabular-nums; }
+  .vcell { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; align-items: stretch; }
+  .vbtn { border: 0; border-radius: 10px; background: #1f2433; color: var(--fg); font: inherit; font-size: 18px; font-weight: 700;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; }
+  .vbtn small { font-size: 11px; font-weight: 600; color: #c9ccd6; font-variant-numeric: tabular-nums; }
+  .vbtn.pressed { filter: brightness(1.5); }
+  .vbtn.muted { background: #5a1f1f; }
 </style>
 </head>
 <body>
-<header><span>SUGARNEST</span><span id="status">연결 대기</span></header>
-<main id="grid"><div id="hint">PC에서 덱을 기다리는 중...</div></main>
+<div id="conn" title="PC 연결 상태"></div>
+<main id="main"><div id="hint">PC에서 덱을 기다리는 중...</div></main>
+<footer id="bar">
+  <div class="cell" data-m="cpu"><div class="top"><span>🌡 <b data-f="temp">-</b></span><span>CPU</span></div><canvas></canvas><div class="val" data-f="val">-</div></div>
+  <div class="cell" data-m="gpu"><div class="top"><span>🌡 <b data-f="temp">-</b></span><span>GPU</span></div><canvas></canvas><div class="val" data-f="val">-</div></div>
+  <div class="cell" data-m="ram"><div class="top"><span>RAM</span></div><canvas></canvas><div class="val" data-f="val">-</div></div>
+  <div class="cell" data-m="down"><div class="top"><span>↓ Download</span></div><canvas></canvas><div class="val" data-f="val">-</div></div>
+  <div class="cell" data-m="up"><div class="top"><span>↑ Upload</span></div><canvas></canvas><div class="val" data-f="val">-</div></div>
+  <div class="cell" data-m="ping"><div class="top"><span>Nest Hub 핑</span></div><canvas></canvas><div class="val" data-f="val">-</div></div>
+  <div class="vcell">
+    <button class="vbtn" data-hit="vol-down">−</button>
+    <button class="vbtn" data-hit="vol-mute" id="vmute"><span id="vmuteIcon">🔊</span><small id="vpct">-</small></button>
+    <button class="vbtn" data-hit="vol-up">+</button>
+  </div>
+</footer>
 
 <script>
 (() => {
   const NS = "urn:x-cast:dev.sugarnest.v1";
-  const grid = document.getElementById("grid");
-  const status = document.getElementById("status");
+  const main = document.getElementById("main");
+  const conn = document.getElementById("conn");
   // HTTPS(GitHub Pages)로 열린 커스텀 리시버일 때만 Cast 채널을 쓴다.
-  // DashCast나 PC 브라우저처럼 PC 서버(HTTP)에서 직접 열렸으면 HTTP API를 쓴다.
+  // DashCast나 PC 브라우저처럼 PC 서버(HTTP)에서 직접 열렸으면 WebSocket을 쓴다.
   const inCast = location.protocol === "https:" && /CrKey/.test(navigator.userAgent);
   const token = new URLSearchParams(location.search).get("t") || "";
-  let send;
+  let send = () => {};
+  let deck = null, currentTab = null, utcOffsetMin = null, weatherCfg = null;
 
-  function setStatus(text, on) { status.textContent = text; status.classList.toggle("on", !!on); }
+  function setStatus(text, on) { conn.title = text; conn.classList.toggle("on", !!on); }
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
   function onMessage(msg) {
     if (!msg || typeof msg !== "object") return;
     if (msg.type === "deck") render(msg.deck);
-    if (msg.type === "result") flash(msg.id, msg.ok);
+    else if (msg.type === "result") flash(msg.id, msg.ok);
+    else if (msg.type === "stats") onStats(msg);
+    else if (msg.type === "media") onMedia(msg);
+    else if (msg.type === "volume") onVolume(msg);
+    else if (msg.type === "pong") onPong();
   }
 
   function flash(id, ok) {
-    const el = grid.querySelector(`[data-id="${CSS.escape(String(id))}"]`);
-    if (!el) return;
+    const b = document.querySelector(`.btn[data-id="${CSS.escape(String(id))}"]`);
+    if (!b) return;
     const cls = ok ? "ok" : "fail";
-    el.classList.add(cls);
-    setTimeout(() => el.classList.remove(cls), 400);
+    b.classList.add(cls);
+    setTimeout(() => b.classList.remove(cls), 400);
   }
 
-  function render(deck) {
-    grid.innerHTML = "";
-    grid.style.gridTemplateColumns = `repeat(${deck.cols}, 1fr)`;
-    grid.style.gridTemplateRows = `repeat(${deck.rows}, 1fr)`;
-    const total = deck.cols * deck.rows;
-    for (let i = 0; i < total; i++) {
-      const b = deck.buttons[i];
-      if (!b) { const e = document.createElement("div"); e.className = "empty"; grid.appendChild(e); continue; }
-      const el = document.createElement("button");
-      el.className = "btn";
-      el.dataset.id = b.id;
-      el.style.background = b.color;
-      const icon = document.createElement("span"); icon.className = "icon"; icon.textContent = b.icon || "";
-      const label = document.createElement("span"); label.textContent = b.label;
-      el.append(icon, label);
-      el.addEventListener("click", () => send({ type: "tap", id: b.id }));
-      grid.appendChild(el);
+  // ---------- 탭과 버튼 ----------
+  function showTab(id) {
+    if (!deck || !deck.tabs.some((t) => t.id === id)) id = deck.default_tab || deck.tabs[0].id;
+    currentTab = id;
+    for (const t of main.querySelectorAll(".tab")) t.classList.toggle("active", t.dataset.tab === id);
+    drawSparks();
+  }
+
+  function buildGrid(tab) {
+    const grid = el("div", "grid");
+    grid.style.gridTemplateColumns = `repeat(${tab.cols}, 1fr)`;
+    grid.style.gridTemplateRows = `repeat(${tab.rows}, 1fr)`;
+    for (let i = 0; i < tab.cols * tab.rows; i++) {
+      const b = tab.buttons[i];
+      if (!b) { grid.appendChild(el("div", "empty")); continue; }
+      const btn = el("button", "btn");
+      btn.dataset.id = b.id;
+      btn.dataset.hit = "button";
+      if (b.goto) btn.dataset.goto = b.goto;
+      if (b.local) btn.dataset.local = "1";
+      btn.style.background = b.color;
+      btn.append(el("span", "icon", b.icon || ""), el("span", "label", b.label));
+      btn.addEventListener("click", () => hit(btn, "click"));
+      grid.appendChild(btn);
     }
+    return grid;
+  }
+
+  function buildClock() {
+    const w = el("section", "clock");
+    w.append(el("div", "date"), el("div", "time"));
+    const we = el("div", "weather");
+    we.append(el("span", "wicon"), el("span", "wtemp"), el("span", "wname"));
+    w.append(we);
+    return w;
+  }
+
+  function buildNowPlaying() {
+    const np = el("section", "np");
+    const meta = el("div", "meta");
+    const prog = el("div", "prog");
+    const bar = el("div", "bar"); bar.append(el("div"));
+    prog.append(el("span", "pos", "0:00"), bar, el("span", "dur", "0:00"));
+    const vol = el("div", "vol");
+    const slider = el("div", "slider"); slider.dataset.hit = "vol-slider";
+    const track = el("div", "track"); track.append(el("div", "fill"), el("div", "knob"));
+    slider.append(track);
+    vol.append(el("span", "vicon", "🔊"), slider, el("span", "pct", "-"));
+    meta.append(el("div", "state", ""), el("div", "title", "재생 중인 음악 없음"), el("div", "artist", ""), el("div", "album", ""), prog, vol);
+    np.append(el("div", "bgart"), el("div", "art", "♪"), meta);
+    return np;
+  }
+
+  function render(d) {
+    deck = d;
+    if (!deck.tabs) deck.tabs = [{ id: "main", name: "Main", cols: deck.cols, rows: deck.rows, buttons: deck.buttons, widget: "" }];
+    if (typeof deck.utc_offset_min === "number") utcOffsetMin = deck.utc_offset_min;
+    weatherCfg = deck.weather || null;
+    main.innerHTML = "";
+    for (const t of deck.tabs) {
+      const tab = el("div", "tab");
+      tab.dataset.tab = t.id;
+      if (t.widget === "clock_weather") { tab.classList.add("home"); tab.append(buildGrid(t), buildClock()); }
+      else if (t.widget === "now_playing") { tab.classList.add("music"); tab.append(buildNowPlaying(), buildGrid(t)); }
+      else { tab.classList.add("music"); tab.append(buildGrid(t)); }
+      main.appendChild(tab);
+    }
+    showTab(currentTab);
+    tickClock(); loadWeather(); drawMedia(); drawVolume();
     setStatus("연결됨", true);
   }
 
+  // ---------- 터치 처리 ----------
+  // Nest Hub에서는 버튼 위에 Cast 프레임워크의 층(touch-controls)이 덮여 click이 오지 않는다.
+  // 그래서 문서 전체에서 손가락 좌표 아래 요소를 직접 찾아 처리한다.
+  const lastHitAt = new Map();
+  function targetAt(x, y) {
+    for (const node of document.elementsFromPoint(x, y)) {
+      const t = node.closest && node.closest("[data-hit]");
+      if (t) return t;
+    }
+    return null;
+  }
+  function pressFx(t) { t.classList.add("pressed"); setTimeout(() => t.classList.remove("pressed"), 150); }
+  function hit(t, via) {
+    const key = t.dataset.id || t.dataset.hit;
+    const now = Date.now();
+    if (now - (lastHitAt.get(key) || 0) < 300) return;  // 같은 터치의 click 중복만 막고 연타는 허용
+    lastHitAt.set(key, now);
+    pressFx(t);
+    const kind = t.dataset.hit;
+    if (kind === "button") {
+      if (t.dataset.goto) showTab(t.dataset.goto);
+      if (!t.dataset.local) send({ type: "tap", id: t.dataset.id, via });
+    } else if (kind === "vol-up") send({ type: "volume", delta: 0.05 });
+    else if (kind === "vol-down") send({ type: "volume", delta: -0.05 });
+    else if (kind === "vol-mute") send({ type: "volume", toggle_mute: true });
+  }
+  for (const b of document.querySelectorAll("#bar [data-hit]")) b.addEventListener("click", () => hit(b, "click"));
+
+  // 음량 슬라이더 끌기
+  let dragging = null, lastVolSend = 0;
+  function sliderLevel(slider, x) {
+    const r = slider.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (x - r.left) / r.width));
+  }
+  function dragTo(x, final) {
+    const lv = sliderLevel(dragging, x);
+    volume = { ...(volume || {}), level: lv, muted: false };
+    drawVolume();
+    const now = Date.now();
+    if (final || now - lastVolSend > 120) { lastVolSend = now; send({ type: "volume", level: Math.round(lv * 100) / 100 }); }
+  }
+  document.addEventListener("pointerdown", (e) => {
+    const t = targetAt(e.clientX, e.clientY);
+    if (!t) return;
+    if (t.dataset.hit === "vol-slider") { dragging = t; dragTo(e.clientX, false); }
+    else hit(t, "pointerdown");
+  }, true);
+  document.addEventListener("pointermove", (e) => { if (dragging) dragTo(e.clientX, false); }, true);
+  for (const ev of ["pointerup", "pointercancel"]) {
+    document.addEventListener(ev, (e) => { if (dragging) { dragTo(e.clientX, true); dragging = null; } }, true);
+  }
+
+  // ---------- 시계·날씨 ----------
+  const WD = ["일", "월", "화", "수", "목", "금", "토"];
+  function nowLocal() {
+    // Nest Hub의 시간대가 PC와 다를 수 있어서 PC의 UTC 오프셋으로 맞춘다.
+    const d = new Date();
+    if (utcOffsetMin == null) return { y: d.getFullYear(), mo: d.getMonth(), da: d.getDate(), wd: d.getDay(), h: d.getHours(), mi: d.getMinutes() };
+    const u = new Date(d.getTime() + utcOffsetMin * 60000);
+    return { y: u.getUTCFullYear(), mo: u.getUTCMonth(), da: u.getUTCDate(), wd: u.getUTCDay(), h: u.getUTCHours(), mi: u.getUTCMinutes() };
+  }
+  function tickClock() {
+    const n = nowLocal();
+    const p2 = (v) => String(v).padStart(2, "0");
+    for (const c of main.querySelectorAll(".clock")) {
+      c.querySelector(".date").textContent = `${n.y}년 ${n.mo + 1}월 ${n.da}일 (${WD[n.wd]})`;
+      c.querySelector(".time").textContent = `${p2(n.h)}:${p2(n.mi)}`;
+    }
+  }
+  setInterval(tickClock, 1000);
+
+  const WMO = [[0, "☀️", "맑음"], [1, "🌤️", "대체로 맑음"], [2, "⛅", "구름 조금"], [3, "☁️", "흐림"], [45, "🌫️", "안개"], [48, "🌫️", "안개"],
+    [51, "🌦️", "이슬비"], [61, "🌧️", "비"], [66, "🌧️", "어는 비"], [71, "🌨️", "눈"], [77, "🌨️", "싸락눈"], [80, "🌦️", "소나기"],
+    [85, "🌨️", "눈 소나기"], [95, "⛈️", "뇌우"]];
+  function wmo(code) { let r = WMO[0]; for (const w of WMO) if (code >= w[0]) r = w; return r; }
+  let weather = null, weatherAt = 0;
+  async function loadWeather(force) {
+    if (!weatherCfg) return drawWeather();
+    if (!force && weather && Date.now() - weatherAt < 15 * 60000) return drawWeather();
+    try {
+      const u = `https://api.open-meteo.com/v1/forecast?latitude=${weatherCfg.lat}&longitude=${weatherCfg.lon}&current=temperature_2m,weather_code`;
+      const r = await fetch(u);
+      const j = await r.json();
+      weather = { temp: j.current.temperature_2m, code: j.current.weather_code };
+      weatherAt = Date.now();
+    } catch (e) { /* 다음 주기에 다시 */ }
+    drawWeather();
+  }
+  function drawWeather() {
+    for (const c of main.querySelectorAll(".clock")) {
+      const w = c.querySelector(".weather");
+      w.style.display = weatherCfg ? "" : "none";
+      if (!weatherCfg) continue;
+      if (!weather) { w.querySelector(".wtemp").textContent = "날씨 불러오는 중"; continue; }
+      const [, icon, desc] = wmo(weather.code);
+      w.querySelector(".wicon").textContent = icon;
+      w.querySelector(".wtemp").textContent = `${Math.round(weather.temp)}°C`;
+      w.querySelector(".wname").textContent = `${weatherCfg.name || ""} · ${desc}`;
+    }
+  }
+  setInterval(() => loadWeather(true), 15 * 60000);
+
+  // ---------- 지금 재생 중 ----------
+  let media = null, mediaAt = 0, thumb = null;
+  function onMedia(m) {
+    if ("thumb" in m) thumb = m.thumb || null;
+    else if (media && m.title !== media.title) thumb = null;
+    media = m; mediaAt = Date.now();
+    drawMedia();
+  }
+  const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  function drawMedia() {
+    for (const np of main.querySelectorAll(".np")) {
+      const m = media && media.active ? media : null;
+      np.querySelector(".title").textContent = m ? m.title : "재생 중인 음악 없음";
+      np.querySelector(".artist").textContent = m ? m.artist : "";
+      np.querySelector(".album").textContent = m ? [m.album, m.app].filter(Boolean).join(" · ") : "";
+      np.querySelector(".state").textContent = !m ? "" : m.status === "playing" ? "▶ 재생 중" : m.status === "paused" ? "❚❚ 일시정지" : m.status;
+      const art = np.querySelector(".art");
+      art.style.backgroundImage = m && thumb ? `url("${thumb}")` : "";
+      art.textContent = m && thumb ? "" : "♪";
+      np.querySelector(".bgart").style.backgroundImage = m && thumb ? `url("${thumb}")` : "";
+      np.querySelector(".prog").style.visibility = m && m.duration > 0 ? "" : "hidden";
+    }
+    drawProgress();
+  }
+  function drawProgress() {
+    if (!media || !media.active || !(media.duration > 0)) return;
+    let pos = media.position || 0;
+    if (media.status === "playing") pos += (Date.now() - mediaAt) / 1000;
+    pos = Math.min(pos, media.duration);
+    for (const np of main.querySelectorAll(".np")) {
+      np.querySelector(".pos").textContent = fmt(pos);
+      np.querySelector(".dur").textContent = fmt(media.duration);
+      np.querySelector(".bar > div").style.width = `${(pos / media.duration) * 100}%`;
+    }
+  }
+  setInterval(drawProgress, 500);
+
+  // ---------- 음량 ----------
+  let volume = null;
+  function onVolume(v) { if (!dragging) { volume = v; drawVolume(); } }
+  function drawVolume() {
+    const pct = volume ? Math.round(volume.level * 100) : null;
+    const muted = volume && volume.muted;
+    document.getElementById("vpct").textContent = pct == null ? "-" : `${pct}%`;
+    document.getElementById("vmuteIcon").textContent = muted ? "🔇" : "🔊";
+    document.getElementById("vmute").classList.toggle("muted", !!muted);
+    for (const v of main.querySelectorAll(".vol")) {
+      v.classList.toggle("muted", !!muted);
+      v.querySelector(".vicon").textContent = muted ? "🔇" : "🔊";
+      v.querySelector(".pct").textContent = pct == null ? "-" : `${pct}%`;
+      v.querySelector(".fill").style.width = `${pct || 0}%`;
+      v.querySelector(".knob").style.left = `${pct || 0}%`;
+    }
+  }
+
+  // ---------- 하드웨어 상태바 ----------
+  const N = 60;
+  const series = { cpu: [], gpu: [], ram: [], down: [], up: [], ping: [] };
+  const COLORS = { cpu: "#2ecc71", gpu: "#bdc3c7", ram: "#e74c3c", down: "#ecf0f1", up: "#2ecc71", ping: "#27ae60" };
+  const cells = {};
+  for (const c of document.querySelectorAll("#bar .cell")) cells[c.dataset.m] = c;
+  function push(k, v) { const s = series[k]; s.push(v); if (s.length > N) s.shift(); }
+  const setF = (k, f, text) => { const n = cells[k].querySelector(`[data-f="${f}"]`); if (n) n.textContent = text; };
+  const num = (v, d = 0) => (v == null || isNaN(v) ? null : Number(v).toFixed(d));
+  function rate(bps) {
+    if (bps == null) return "-";
+    if (bps >= 1e9) return (bps / 1e9).toFixed(2) + "Gbps";
+    if (bps >= 1e6) return (bps / 1e6).toFixed(2) + "Mbps";
+    return (bps / 1e3).toFixed(0) + "Kbps";
+  }
+  function onStats(s) {
+    const cpu = s.cpu || {}, gpu = s.gpu || {}, ram = s.ram || {}, net = s.net || {};
+    push("cpu", cpu.pct); push("gpu", gpu.pct); push("ram", ram.pct);
+    push("down", net.down_bps); push("up", net.up_bps);
+    setF("cpu", "temp", cpu.temp != null ? `${num(cpu.temp)}°C` : "-");
+    setF("cpu", "val", [cpu.pct != null ? `${num(cpu.pct, 1)}%` : null, cpu.power != null ? `${num(cpu.power, 1)}W` : null].filter(Boolean).join("  ") || "-");
+    setF("gpu", "temp", gpu.temp != null ? `${num(gpu.temp)}°C` : "-");
+    setF("gpu", "val", [gpu.pct != null ? `${num(gpu.pct)}%` : null, gpu.power != null ? `${num(gpu.power, 1)}W` : null].filter(Boolean).join("  ") || "-");
+    setF("ram", "val", ram.pct != null ? `${num(ram.pct, 1)}%  ${num(ram.used_gb, 1)}GB` : "-");
+    setF("down", "val", rate(net.down_bps));
+    setF("up", "val", rate(net.up_bps));
+    drawSparks();
+  }
+  function drawSpark(k) {
+    const cv = cells[k].querySelector("canvas");
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    const dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    const s = series[k].map((v) => (v == null ? 0 : v));
+    if (s.length < 2) return;
+    const pctScale = k === "cpu" || k === "gpu" || k === "ram";
+    const max = pctScale ? 100 : Math.max(...s, k === "ping" ? 50 : 1e6);
+    // 최신 값이 오른쪽 끝에 오도록 그린다
+    const off = N - s.length, xAt = (i) => ((i + off) / (N - 1)) * w;
+    g.beginPath();
+    s.forEach((v, i) => {
+      const y = h - (v / max) * (h - 2) - 1;
+      if (i === 0) g.moveTo(xAt(i), y); else g.lineTo(xAt(i), y);
+    });
+    g.lineTo(w, h); g.lineTo(xAt(0), h); g.closePath();
+    g.fillStyle = COLORS[k]; g.globalAlpha = 0.85; g.fill(); g.globalAlpha = 1;
+  }
+  function drawSparks() { for (const k in series) drawSpark(k); }
+
+  // Nest Hub ↔ PC 왕복 시간: 하트비트(hb)를 보내고 pong이 올 때까지
+  let pingSentAt = 0;
+  function onPong() {
+    if (!pingSentAt) return;
+    const ms = Date.now() - pingSentAt;
+    pingSentAt = 0;
+    push("ping", ms);
+    setF("ping", "val", `${ms}ms`);
+    drawSpark("ping");
+  }
+
+  // ---------- PC와 연결 ----------
   if (inCast) {
-    // Nest Hub 안: PC와는 Cast 사용자 정의 채널로만 대화한다.
+    // 등록한 커스텀 리시버(2-B 방식): PC와는 Cast 사용자 정의 채널로만 대화한다.
     const s = document.createElement("script");
     s.src = "https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js";
     s.onload = () => {
@@ -92,21 +435,24 @@
       ctx.addEventListener(cast.framework.system.EventType.SENDER_DISCONNECTED, () => setStatus("PC 연결 끊김", false));
       send = (m) => ctx.sendCustomMessage(NS, undefined, m);
       const opts = new cast.framework.CastReceiverOptions();
-      opts.disableIdleTimeout = true;       // 미디어 없이도 앱이 스스로 닫히지 않게
-      opts.skipPlayersLoad = true;          // 미디어 플레이어 불필요
+      opts.disableIdleTimeout = true;
+      opts.skipPlayersLoad = true;
       opts.customNamespaces = { [NS]: cast.framework.system.MessageType.JSON };
+      const ui = new cast.framework.ui.UiConfig();
+      ui.touchScreenOptimizedApp = true;
+      opts.uiConfig = ui;
       ctx.start(opts);
     };
     document.head.appendChild(s);
   } else {
     // DashCast 또는 PC 브라우저: PC 서버에 WebSocket으로 직접 붙는다.
-    // 몇 초마다 하트비트(hb)를 보내고, 화면이 가려지면(visibilitychange/pagehide) 바로 알린다.
+    // 2초마다 하트비트(hb)를 보내 핑을 재고, 화면이 가려지면(visibilitychange/pagehide) 바로 알린다.
     // PC는 하트비트가 끊기거나 가려졌다는 알림을 받으면 다시 캐스트한다.
-    const HB_MS = 5000;
+    const HB_MS = 2000;
     const wsUrl = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?t=${encodeURIComponent(token)}`;
     let sock = null, retry = 1000, hbTimer = null;
     const visible = () => document.visibilityState !== "hidden";
-    const hb = () => send({ type: "hb", visible: visible() });
+    const hb = () => { pingSentAt = Date.now(); send({ type: "hb", visible: visible() }); };
 
     // WebSocket이 안 열려 있으면 HTTP로 보낸다 (터치를 놓치지 않게).
     async function post(m) {
@@ -139,8 +485,42 @@
     }
     function later() { setTimeout(connect, retry); retry = Math.min(retry * 2, 15000); }
 
+    // 진단: 손가락이 닿은 자리와 그 아래 요소를 PC 로그(-v)에 남긴다.
+    const describe = (n) => n ? (n.tagName || "?").toLowerCase() + (n.id ? "#" + n.id : "") +
+      (n.className && typeof n.className === "string" ? "." + n.className.split(" ").join(".") : "") : null;
+    document.addEventListener("pointerdown", (e) => {
+      const t = targetAt(e.clientX, e.clientY);
+      send({ type: "touch_debug", x: Math.round(e.clientX), y: Math.round(e.clientY), kind: e.pointerType,
+        note: "down target=" + describe(e.target) + " hit=" + (t ? (t.dataset.id || t.dataset.hit) : "none") });
+    }, true);
+
+    // Nest Hub(DashCast가 페이지를 직접 연 경우): Cast 수신 프레임워크를 시작하며
+    // touchScreenOptimizedApp을 켜서 터치가 시스템 UI가 아니라 이 페이지로 오게 한다.
+    if (/CrKey/.test(navigator.userAgent) && window.top === window) {
+      const s = document.createElement("script");
+      s.src = "https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js";
+      s.onload = () => {
+        try {
+          const ctx = cast.framework.CastReceiverContext.getInstance();
+          const opts = new cast.framework.CastReceiverOptions();
+          opts.disableIdleTimeout = true;
+          opts.skipPlayersLoad = true;
+          const ui = new cast.framework.ui.UiConfig();
+          ui.touchScreenOptimizedApp = true;
+          opts.uiConfig = ui;
+          ctx.start(opts);
+          send({ type: "touch_debug", note: "caf_started" });
+        } catch (err) {
+          send({ type: "touch_debug", note: "caf_error " + err });
+        }
+      };
+      s.onerror = () => send({ type: "touch_debug", note: "caf_load_failed" });
+      document.head.appendChild(s);
+    }
+
     document.addEventListener("visibilitychange", hb);
     window.addEventListener("pagehide", () => send({ type: "hb", visible: false }));
+    window.addEventListener("resize", drawSparks);
     connect();
   }
 })();
