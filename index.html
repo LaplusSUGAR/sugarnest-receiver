@@ -5,95 +5,123 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SUGARNEST</title>
 <style>
-  :root { --bg: #0b0d12; --panel: #151925; --fg: #f2f3f5; --muted: #8b90a0; --line: #262b3a; --accent: #7cc4ff; }
+  :root {
+    --bg: #0b0e14; --tile: #161b25; --tile-hi: #1d2431; --line: #252c3a;
+    --fg: #f2f4f8; --muted: #8b93a7; --accent: #7cc4ff; --good: #3ddc84; --warn: #ffb547; --bad: #ff5d5d;
+  }
   * { box-sizing: border-box; -webkit-user-select: none; user-select: none; touch-action: none; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
     font-family: "Noto Sans KR", "Google Sans", Roboto, sans-serif; overflow: hidden; }
-  body { display: flex; flex-direction: column; padding: 10px 10px 6px; gap: 8px; }
-  #conn { position: fixed; top: 4px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: #e0a800; z-index: 5; }
-  #conn.on { background: #2ecc71; }
+  body { display: flex; flex-direction: column; padding: 12px 12px 8px; gap: 10px; }
+  svg { display: block; }
+  #conn { position: fixed; top: 4px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); z-index: 20; }
+  #conn.on { background: var(--good); opacity: .6; }
   #main { flex: 1; min-height: 0; position: relative; }
   .tab { position: absolute; inset: 0; display: none; gap: 10px; }
   .tab.active { display: flex; }
   .tab.home { flex-direction: row; }
   .tab.music { flex-direction: column; }
-  .grid { display: grid; gap: 8px; flex: 1; min-height: 0; min-width: 0; }
-  .btn { border: 0; border-radius: 14px; color: var(--fg); display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 4px; font: inherit; font-size: 15px; font-weight: 600;
-    transition: transform .08s, filter .08s; box-shadow: 0 3px 10px rgba(0,0,0,.35); padding: 6px; min-width: 0; overflow: hidden; }
-  .btn .icon { font-size: 34px; line-height: 1; }
-  .btn .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  .btn.pressed { transform: scale(.94); filter: brightness(1.35); }
-  .btn.ok { outline: 3px solid #2ecc71; }
-  .btn.fail { outline: 3px solid #e74c3c; }
-  .empty { border-radius: 14px; background: rgba(255,255,255,.03); }
   #hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 20px; }
 
+  /* 버튼: 어두운 타일 + 단색 아이콘 + 작은 이름 */
+  .grid { display: grid; gap: 8px; flex: 1; min-height: 0; min-width: 0; }
+  .btn { border: 1px solid var(--line); border-radius: 12px; background: var(--tile); color: var(--fg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    font: inherit; padding: 6px; min-width: 0; min-height: 0; overflow: hidden; transition: transform .08s, background .08s; }
+  .btn .icon { width: 40px; height: 40px; color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 34px; line-height: 1; }
+  .btn .icon svg { width: 100%; height: 100%; }
+  .btn .label { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .btn.pressed { transform: scale(.95); background: var(--tile-hi); }
+  .btn.ok { border-color: var(--good); }
+  .btn.fail { border-color: var(--bad); }
+  .empty { border-radius: 12px; }
+
   /* Home 위젯: 날짜·시계·날씨 */
-  .clock { width: 40%; border-radius: 18px; padding: 18px 22px; display: flex; flex-direction: column; justify-content: center;
-    background: linear-gradient(160deg, #1b2a55 0%, #101a38 60%, #0b1230 100%); box-shadow: 0 3px 10px rgba(0,0,0,.35); }
-  .clock .date { color: var(--accent); font-size: 22px; font-weight: 600; }
-  .clock .time { font-size: 104px; font-weight: 700; line-height: 1.05; letter-spacing: 2px; font-variant-numeric: tabular-nums; }
-  .clock .weather { color: var(--accent); font-size: 28px; font-weight: 600; display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-  .clock .weather .wicon { font-size: 40px; }
-  .clock .weather .wname { font-size: 18px; color: #9fb3d9; }
+  .clock { width: 41%; flex: none; border-radius: 14px; border: 1px solid #263552; padding: 16px; display: flex; flex-direction: column;
+    align-items: center; justify-content: space-between; background: linear-gradient(160deg, #1d3350 0%, #132238 55%, #0e1a2c 100%); }
+  .clock .date { color: #9fd0ff; font-size: 22px; font-weight: 500; letter-spacing: .5px; margin-top: 18px; }
+  .clock .time { font-size: 112px; font-weight: 800; line-height: 1; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+  .clock .weather { color: #9fd0ff; font-size: 22px; display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
+  .clock .weather b { color: var(--fg); font-size: 24px; }
+  .clock .weather .wicon { width: 26px; height: 26px; color: #ffd36b; }
 
   /* Music 위젯: 지금 재생 중 */
-  .np { height: 44%; min-height: 0; border-radius: 18px; padding: 12px 16px; display: flex; gap: 16px; align-items: center;
-    background: linear-gradient(135deg, #1d1530 0%, #111522 100%); box-shadow: 0 3px 10px rgba(0,0,0,.35); position: relative; overflow: hidden; }
-  .np .bgart { position: absolute; inset: -20px; background-size: cover; background-position: center; filter: blur(28px) brightness(.35); opacity: .9; }
+  .np { height: 40%; flex: none; min-height: 0; border-radius: 14px; border: 1px solid var(--line); padding: 12px; display: flex; gap: 16px;
+    align-items: center; background: #0f131b; position: relative; overflow: hidden; }
+  .np .bgart { position: absolute; inset: -30px; background-size: cover; background-position: center; filter: blur(30px) brightness(.32); }
   .np > *:not(.bgart) { position: relative; }
-  .np .art { height: 100%; aspect-ratio: 1; border-radius: 12px; background: #222838 center/cover no-repeat;
-    display: flex; align-items: center; justify-content: center; font-size: 56px; color: #4b5266; flex: none; }
-  .np .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-  .np .title { font-size: 28px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .np .artist { font-size: 19px; color: #d6d9e3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .np .album { font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .np .prog { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #c3c7d4; font-variant-numeric: tabular-nums; margin-top: 4px; }
-  .np .bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,.15); overflow: hidden; }
-  .np .bar > div { height: 100%; width: 0; background: #fff; border-radius: 3px; }
-  .np .state { font-size: 14px; color: var(--muted); }
-  .vol { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
-  .vol .slider { flex: 1; height: 34px; position: relative; display: flex; align-items: center; }
-  .vol .track { width: 100%; height: 8px; border-radius: 4px; background: rgba(255,255,255,.18); position: relative; }
-  .vol .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--accent); }
-  .vol .knob { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
-  .vol .pct { width: 48px; text-align: right; font-size: 16px; font-variant-numeric: tabular-nums; }
-  .vol .vicon { font-size: 22px; width: 30px; text-align: center; }
-  .vol.muted .fill { background: #777; }
+  .np .art { height: 100%; aspect-ratio: 1; border-radius: 10px; background: #1e2430 center/cover no-repeat; flex: none;
+    display: flex; align-items: center; justify-content: center; color: #4c566b; }
+  .np .art svg { width: 44%; height: 44%; }
+  .np .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .np .state { font-size: 12px; color: var(--accent); font-weight: 700; letter-spacing: .5px; }
+  .np .title { font-size: 26px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np .artist { font-size: 18px; color: #d9dde7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np .album { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np .prog { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #c3c7d4; font-variant-numeric: tabular-nums; margin-top: 8px; }
+  .np .bar { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.15); overflow: hidden; }
+  .np .bar > div { height: 100%; width: 0; background: var(--accent); border-radius: 3px; }
 
-  /* 하단 하드웨어 상태바 */
-  #bar { height: 74px; flex: none; display: grid; grid-template-columns: repeat(6, 1fr) 118px; grid-template-rows: minmax(0, 1fr); gap: 8px; }
-  #bar > * { min-height: 0; }
-  .cell { min-width: 0; display: flex; flex-direction: column; font-size: 11px; color: #c9ccd6; }
-  .cell .top { display: flex; gap: 6px; white-space: nowrap; overflow: hidden; height: 15px; }
-  .cell .top b { color: var(--fg); font-weight: 600; }
-  .cell canvas { width: 100%; height: 0; flex: 1; min-height: 0; display: block; background: rgba(255,255,255,.04); border-radius: 3px; }
-  .cell .val { text-align: center; white-space: nowrap; overflow: hidden; height: 15px; font-variant-numeric: tabular-nums; }
-  .vcell { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; align-items: stretch; }
-  .vbtn { border: 0; border-radius: 10px; background: #1f2433; color: var(--fg); font: inherit; font-size: 18px; font-weight: 700;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; }
-  .vbtn small { font-size: 11px; font-weight: 600; color: #c9ccd6; font-variant-numeric: tabular-nums; }
-  .vbtn.pressed { filter: brightness(1.5); }
-  .vbtn.muted { background: #5a1f1f; }
+  /* 하단 하드웨어 상태바: 이름·온도 / 큰 수치 / 보조 수치, 뒤에 그래프 */
+  #bar { height: 72px; flex: none; display: grid; grid-template-columns: repeat(6, 1fr) 96px; grid-template-rows: minmax(0, 1fr); gap: 6px; }
+  #bar > * { min-height: 0; min-width: 0; }
+  .cell { position: relative; border-radius: 10px; background: var(--tile); border: 1px solid var(--line); overflow: hidden;
+    padding: 5px 8px; display: flex; flex-direction: column; justify-content: space-between; }
+  .cell canvas { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 60%; opacity: .45; }
+  .cell > div { position: relative; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cell .name { font-size: 10.5px; color: var(--muted); font-weight: 700; display: flex; justify-content: space-between; gap: 4px; }
+  .cell .name .t { color: var(--warn); }
+  .cell .big { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .cell .big small { font-size: 12px; font-weight: 700; color: #c9ced9; margin-left: 2px; }
+  .cell .sub { font-size: 11px; color: #c9ced9; font-variant-numeric: tabular-nums; }
+  .vcell { border-radius: 10px; background: var(--tile); border: 1px solid var(--line); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 2px; color: var(--fg); font: inherit; padding: 0; }
+  .vcell .vi { width: 26px; height: 26px; color: var(--accent); }
+  .vcell b { font-size: 16px; font-variant-numeric: tabular-nums; }
+  .vcell.muted .vi { color: var(--bad); }
+  .vcell.pressed { background: var(--tile-hi); }
+
+  /* 볼륨 믹서 */
+  #mixer { position: fixed; inset: 0; background: rgba(4,6,10,.72); display: none; align-items: center; justify-content: center; z-index: 10; }
+  #mixer.open { display: flex; }
+  .mx { width: 760px; max-height: 520px; border-radius: 16px; background: #121722; border: 1px solid var(--line); padding: 14px 18px 16px;
+    display: flex; flex-direction: column; gap: 6px; box-shadow: 0 12px 40px rgba(0,0,0,.6); }
+  .mx header { display: flex; align-items: center; justify-content: space-between; font-size: 18px; font-weight: 800; margin-bottom: 4px; }
+  .mx .close { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--tile); color: var(--fg); padding: 9px; }
+  .mx .rows { overflow: hidden; display: flex; flex-direction: column; gap: 6px; }
+  .mrow { display: grid; grid-template-columns: 44px 150px 1fr 52px; align-items: center; gap: 12px; height: 54px;
+    border-radius: 10px; background: var(--tile); padding: 0 12px 0 6px; }
+  .mrow.master { background: #1a2333; }
+  .mrow .mute { width: 40px; height: 40px; border-radius: 9px; border: 0; background: transparent; color: var(--accent); padding: 7px; }
+  .mrow.muted .mute { color: var(--bad); }
+  .mrow .nm { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mrow .pct { text-align: right; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .slider { height: 44px; position: relative; display: flex; align-items: center; }
+  .slider .track { width: 100%; height: 8px; border-radius: 4px; background: rgba(255,255,255,.14); position: relative; }
+  .slider .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--accent); }
+  .slider .knob { position: absolute; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+  .mrow.muted .fill { background: #5b6375; }
+  .mx .none { color: var(--muted); font-size: 14px; padding: 8px 4px; }
 </style>
 </head>
 <body>
 <div id="conn" title="PC 연결 상태"></div>
 <main id="main"><div id="hint">PC에서 덱을 기다리는 중...</div></main>
 <footer id="bar">
-  <div class="cell" data-m="cpu"><div class="top"><span>🌡 <b data-f="temp">-</b></span><span>CPU</span></div><canvas></canvas><div class="val" data-f="val">-</div></div>
-  <div class="cell" data-m="gpu"><div class="top"><span>🌡 <b data-f="temp">-</b></span><span>GPU</span></div><canvas></canvas><div class="val" data-f="val">-</div></div>
-  <div class="cell" data-m="ram"><div class="top"><span>RAM</span></div><canvas></canvas><div class="val" data-f="val">-</div></div>
-  <div class="cell" data-m="down"><div class="top"><span>↓ Download</span></div><canvas></canvas><div class="val" data-f="val">-</div></div>
-  <div class="cell" data-m="up"><div class="top"><span>↑ Upload</span></div><canvas></canvas><div class="val" data-f="val">-</div></div>
-  <div class="cell" data-m="ping"><div class="top"><span>Nest Hub 핑</span></div><canvas></canvas><div class="val" data-f="val">-</div></div>
-  <div class="vcell">
-    <button class="vbtn" data-hit="vol-down">−</button>
-    <button class="vbtn" data-hit="vol-mute" id="vmute"><span id="vmuteIcon">🔊</span><small id="vpct">-</small></button>
-    <button class="vbtn" data-hit="vol-up">+</button>
-  </div>
+  <div class="cell" data-m="cpu"><canvas></canvas><div class="name"><span>CPU</span><span class="t" data-f="temp"></span></div><div class="big" data-f="big">-</div><div class="sub" data-f="sub">&nbsp;</div></div>
+  <div class="cell" data-m="gpu"><canvas></canvas><div class="name"><span>GPU</span><span class="t" data-f="temp"></span></div><div class="big" data-f="big">-</div><div class="sub" data-f="sub">&nbsp;</div></div>
+  <div class="cell" data-m="ram"><canvas></canvas><div class="name"><span>RAM</span></div><div class="big" data-f="big">-</div><div class="sub" data-f="sub">&nbsp;</div></div>
+  <div class="cell" data-m="down"><canvas></canvas><div class="name"><span>↓ 다운로드</span></div><div class="big" data-f="big">-</div><div class="sub" data-f="sub">&nbsp;</div></div>
+  <div class="cell" data-m="up"><canvas></canvas><div class="name"><span>↑ 업로드</span></div><div class="big" data-f="big">-</div><div class="sub" data-f="sub">&nbsp;</div></div>
+  <div class="cell" data-m="ping"><canvas></canvas><div class="name"><span>Nest Hub 핑</span></div><div class="big" data-f="big">-</div><div class="sub" data-f="sub">&nbsp;</div></div>
+  <button class="vcell" data-hit="mixer-open" id="vcell"><span class="vi" data-icon="volume"></span><b id="vpct">-</b></button>
 </footer>
+<div id="mixer">
+  <div class="mx">
+    <header><span>볼륨 믹서</span><button class="close" data-hit="mixer-close" data-icon="x"></button></header>
+    <div class="rows" id="mxrows"></div>
+  </div>
+</div>
 
 <script>
 (() => {
@@ -107,6 +135,23 @@
   let send = () => {};
   let deck = null, currentTab = null, utcOffsetMin = null, weatherCfg = null;
 
+  // 화면 고정 아이콘 (Tabler Icons, MIT)
+  const ICON = {
+    volume: '<path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"/>',
+    "volume-off": '<path d="M15 8a5 5 0 0 1 1.912 4.934m-1.377 2.602a5 5 0 0 1 -.535 .464"/><path d="M17.7 5a9 9 0 0 1 2.362 11.086m-1.676 2.299a9 9 0 0 1 -.686 .615"/><path d="M9.069 5.054l.431 -.554a.8 .8 0 0 1 1.5 .5v2m0 4v8a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l1.294 -1.664"/><path d="M3 3l18 18"/>',
+    x: '<path d="M18 6l-12 12"/><path d="M6 6l12 12"/>',
+    music: '<path d="M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M9 17v-13h10v13"/><path d="M9 8h10"/>',
+    sun: '<path d="M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"/>',
+    cloud: '<path d="M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 1.927 -1.551 3.487 -3.465 3.487h-11.878"/>',
+    rain: '<path d="M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7"/><path d="M11 13v2m0 3v2m4 -5v2m0 3v2"/>',
+    snow: '<path d="M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7"/><path d="M11 15v.01m0 3v.01m0 3v.01m4 -4v.01m0 3v.01"/>',
+    storm: '<path d="M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7h-1"/><path d="M13 14l-2 4l3 0l-2 4"/>',
+    fog: '<path d="M7 16a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7h-12"/><path d="M5 20l14 0"/>',
+  };
+  const svgIcon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[name] || ""}</svg>`;
+  function paintIcons(root) { for (const n of root.querySelectorAll("[data-icon]")) n.innerHTML = svgIcon(n.dataset.icon); }
+  paintIcons(document);
+
   function setStatus(text, on) { conn.title = text; conn.classList.toggle("on", !!on); }
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
@@ -117,6 +162,7 @@
     else if (msg.type === "stats") onStats(msg);
     else if (msg.type === "media") onMedia(msg);
     else if (msg.type === "volume") onVolume(msg);
+    else if (msg.type === "mixer") onMixer(msg);
     else if (msg.type === "pong") onPong();
   }
 
@@ -125,7 +171,7 @@
     if (!b) return;
     const cls = ok ? "ok" : "fail";
     b.classList.add(cls);
-    setTimeout(() => b.classList.remove(cls), 400);
+    setTimeout(() => b.classList.remove(cls), 450);
   }
 
   // ---------- 탭과 버튼 ----------
@@ -133,13 +179,12 @@
     if (!deck || !deck.tabs.some((t) => t.id === id)) id = deck.default_tab || deck.tabs[0].id;
     currentTab = id;
     for (const t of main.querySelectorAll(".tab")) t.classList.toggle("active", t.dataset.tab === id);
-    drawSparks();
   }
 
   function buildGrid(tab) {
     const grid = el("div", "grid");
-    grid.style.gridTemplateColumns = `repeat(${tab.cols}, 1fr)`;
-    grid.style.gridTemplateRows = `repeat(${tab.rows}, 1fr)`;
+    grid.style.gridTemplateColumns = `repeat(${tab.cols}, minmax(0, 1fr))`;
+    grid.style.gridTemplateRows = `repeat(${tab.rows}, minmax(0, 1fr))`;
     for (let i = 0; i < tab.cols * tab.rows; i++) {
       const b = tab.buttons[i];
       if (!b) { grid.appendChild(el("div", "empty")); continue; }
@@ -148,9 +193,11 @@
       btn.dataset.hit = "button";
       if (b.goto) btn.dataset.goto = b.goto;
       if (b.local) btn.dataset.local = "1";
-      btn.style.background = b.color;
-      btn.append(el("span", "icon", b.icon || ""), el("span", "label", b.label));
-      btn.addEventListener("click", () => hit(btn, "click"));
+      const icon = el("span", "icon");
+      // svg는 PC가 자체 아이콘 묶음(Tabler)에서 만든 것만 온다. 그 밖의 값은 글자로 넣는다.
+      if (b.svg) icon.innerHTML = b.svg; else icon.textContent = b.icon || "";
+      if (b.color) icon.style.color = b.color;
+      btn.append(icon, el("span", "label", b.label));
       grid.appendChild(btn);
     }
     return grid;
@@ -158,10 +205,9 @@
 
   function buildClock() {
     const w = el("section", "clock");
-    w.append(el("div", "date"), el("div", "time"));
     const we = el("div", "weather");
-    we.append(el("span", "wicon"), el("span", "wtemp"), el("span", "wname"));
-    w.append(we);
+    we.append(el("span", "wname"), el("b", "wtemp"), el("span", "wicon"));
+    w.append(el("div", "date"), el("div", "time"), we);
     return w;
   }
 
@@ -171,13 +217,9 @@
     const prog = el("div", "prog");
     const bar = el("div", "bar"); bar.append(el("div"));
     prog.append(el("span", "pos", "0:00"), bar, el("span", "dur", "0:00"));
-    const vol = el("div", "vol");
-    const slider = el("div", "slider"); slider.dataset.hit = "vol-slider";
-    const track = el("div", "track"); track.append(el("div", "fill"), el("div", "knob"));
-    slider.append(track);
-    vol.append(el("span", "vicon", "🔊"), slider, el("span", "pct", "-"));
-    meta.append(el("div", "state", ""), el("div", "title", "재생 중인 음악 없음"), el("div", "artist", ""), el("div", "album", ""), prog, vol);
-    np.append(el("div", "bgart"), el("div", "art", "♪"), meta);
+    meta.append(el("div", "state", ""), el("div", "title", "재생 중인 음악 없음"), el("div", "artist", ""), el("div", "album", ""), prog);
+    const art = el("div", "art"); art.innerHTML = svgIcon("music");
+    np.append(el("div", "bgart"), art, meta);
     return np;
   }
 
@@ -207,13 +249,14 @@
   function targetAt(x, y) {
     for (const node of document.elementsFromPoint(x, y)) {
       const t = node.closest && node.closest("[data-hit]");
-      if (t) return t;
+      // 믹서가 열려 있으면 믹서 안의 것만 누를 수 있다 (뒤의 버튼이 눌리지 않게)
+      if (t && (!mixerOpen || t.closest("#mixer"))) return t;
     }
     return null;
   }
   function pressFx(t) { t.classList.add("pressed"); setTimeout(() => t.classList.remove("pressed"), 150); }
   function hit(t, via) {
-    const key = t.dataset.id || t.dataset.hit;
+    const key = (t.dataset.id || t.dataset.hit) + (t.dataset.app || "");
     const now = Date.now();
     if (now - (lastHitAt.get(key) || 0) < 300) return;  // 같은 터치의 click 중복만 막고 연타는 허용
     lastHitAt.set(key, now);
@@ -222,29 +265,39 @@
     if (kind === "button") {
       if (t.dataset.goto) showTab(t.dataset.goto);
       if (!t.dataset.local) send({ type: "tap", id: t.dataset.id, via });
-    } else if (kind === "vol-up") send({ type: "volume", delta: 0.05 });
-    else if (kind === "vol-down") send({ type: "volume", delta: -0.05 });
-    else if (kind === "vol-mute") send({ type: "volume", toggle_mute: true });
+    } else if (kind === "mixer-open") openMixer(true);
+    else if (kind === "mixer-close") openMixer(false);
+    else if (kind === "mute") {
+      const app = t.dataset.app;
+      send(app === "master" ? { type: "volume", toggle_mute: true } : { type: "volume", app: Number(app), toggle_mute: true });
+    }
   }
-  for (const b of document.querySelectorAll("#bar [data-hit]")) b.addEventListener("click", () => hit(b, "click"));
+  document.addEventListener("click", (e) => {  // 마우스 등 pointer 없는 예비 경로
+    const t = e.target.closest && e.target.closest("[data-hit]");
+    if (t && t.dataset.hit !== "slider") hit(t, "click");
+  });
 
-  // 음량 슬라이더 끌기
-  let dragging = null, lastVolSend = 0;
-  function sliderLevel(slider, x) {
-    const r = slider.getBoundingClientRect();
-    return Math.max(0, Math.min(1, (x - r.left) / r.width));
-  }
+  // 슬라이더 끌기 (믹서의 전체·앱별 음량)
+  let dragging = null, lastSlideSend = 0;
   function dragTo(x, final) {
-    const lv = sliderLevel(dragging, x);
-    volume = { ...(volume || {}), level: lv, muted: false };
-    drawVolume();
+    const r = dragging.getBoundingClientRect();
+    const lv = Math.max(0, Math.min(1, (x - r.left) / r.width));
+    const app = dragging.dataset.app;
+    drawSlider(dragging.closest(".mrow"), lv, false);
     const now = Date.now();
-    if (final || now - lastVolSend > 120) { lastVolSend = now; send({ type: "volume", level: Math.round(lv * 100) / 100 }); }
+    if (!final && now - lastSlideSend < 120) return;
+    lastSlideSend = now;
+    const level = Math.round(lv * 100) / 100;
+    send(app === "master" ? { type: "volume", level } : { type: "volume", app: Number(app), level });
   }
+  const inMixerBox = (x, y) => document.elementsFromPoint(x, y).some((n) => n.closest && n.closest(".mx"));
   document.addEventListener("pointerdown", (e) => {
     const t = targetAt(e.clientX, e.clientY);
-    if (!t) return;
-    if (t.dataset.hit === "vol-slider") { dragging = t; dragTo(e.clientX, false); }
+    if (!t) {
+      if (mixerOpen && !inMixerBox(e.clientX, e.clientY)) openMixer(false);  // 믹서 바깥을 누르면 닫기
+      return;
+    }
+    if (t.dataset.hit === "slider") { dragging = t; dragTo(e.clientX, false); }
     else hit(t, "pointerdown");
   }, true);
   document.addEventListener("pointermove", (e) => { if (dragging) dragTo(e.clientX, false); }, true);
@@ -253,27 +306,25 @@
   }
 
   // ---------- 시계·날씨 ----------
-  const WD = ["일", "월", "화", "수", "목", "금", "토"];
   function nowLocal() {
     // Nest Hub의 시간대가 PC와 다를 수 있어서 PC의 UTC 오프셋으로 맞춘다.
     const d = new Date();
-    if (utcOffsetMin == null) return { y: d.getFullYear(), mo: d.getMonth(), da: d.getDate(), wd: d.getDay(), h: d.getHours(), mi: d.getMinutes() };
+    if (utcOffsetMin == null) return { y: d.getFullYear(), mo: d.getMonth(), da: d.getDate(), h: d.getHours(), mi: d.getMinutes() };
     const u = new Date(d.getTime() + utcOffsetMin * 60000);
-    return { y: u.getUTCFullYear(), mo: u.getUTCMonth(), da: u.getUTCDate(), wd: u.getUTCDay(), h: u.getUTCHours(), mi: u.getUTCMinutes() };
+    return { y: u.getUTCFullYear(), mo: u.getUTCMonth(), da: u.getUTCDate(), h: u.getUTCHours(), mi: u.getUTCMinutes() };
   }
   function tickClock() {
     const n = nowLocal();
     const p2 = (v) => String(v).padStart(2, "0");
     for (const c of main.querySelectorAll(".clock")) {
-      c.querySelector(".date").textContent = `${n.y}년 ${n.mo + 1}월 ${n.da}일 (${WD[n.wd]})`;
+      c.querySelector(".date").textContent = `${n.y}. ${n.mo + 1}. ${n.da}.`;
       c.querySelector(".time").textContent = `${p2(n.h)}:${p2(n.mi)}`;
     }
   }
   setInterval(tickClock, 1000);
 
-  const WMO = [[0, "☀️", "맑음"], [1, "🌤️", "대체로 맑음"], [2, "⛅", "구름 조금"], [3, "☁️", "흐림"], [45, "🌫️", "안개"], [48, "🌫️", "안개"],
-    [51, "🌦️", "이슬비"], [61, "🌧️", "비"], [66, "🌧️", "어는 비"], [71, "🌨️", "눈"], [77, "🌨️", "싸락눈"], [80, "🌦️", "소나기"],
-    [85, "🌨️", "눈 소나기"], [95, "⛈️", "뇌우"]];
+  const WMO = [[0, "sun", "맑음"], [1, "sun", "대체로 맑음"], [2, "cloud", "구름 조금"], [3, "cloud", "흐림"], [45, "fog", "안개"],
+    [51, "rain", "이슬비"], [61, "rain", "비"], [71, "snow", "눈"], [80, "rain", "소나기"], [85, "snow", "눈 소나기"], [95, "storm", "뇌우"]];
   function wmo(code) { let r = WMO[0]; for (const w of WMO) if (code >= w[0]) r = w; return r; }
   let weather = null, weatherAt = 0;
   async function loadWeather(force) {
@@ -281,8 +332,7 @@
     if (!force && weather && Date.now() - weatherAt < 15 * 60000) return drawWeather();
     try {
       const u = `https://api.open-meteo.com/v1/forecast?latitude=${weatherCfg.lat}&longitude=${weatherCfg.lon}&current=temperature_2m,weather_code`;
-      const r = await fetch(u);
-      const j = await r.json();
+      const j = await (await fetch(u)).json();
       weather = { temp: j.current.temperature_2m, code: j.current.weather_code };
       weatherAt = Date.now();
     } catch (e) { /* 다음 주기에 다시 */ }
@@ -291,13 +341,13 @@
   function drawWeather() {
     for (const c of main.querySelectorAll(".clock")) {
       const w = c.querySelector(".weather");
-      w.style.display = weatherCfg ? "" : "none";
+      w.style.visibility = weatherCfg ? "" : "hidden";
       if (!weatherCfg) continue;
-      if (!weather) { w.querySelector(".wtemp").textContent = "날씨 불러오는 중"; continue; }
+      w.querySelector(".wname").textContent = weatherCfg.name || "";
+      if (!weather) { w.querySelector(".wtemp").textContent = "…"; continue; }
       const [, icon, desc] = wmo(weather.code);
-      w.querySelector(".wicon").textContent = icon;
-      w.querySelector(".wtemp").textContent = `${Math.round(weather.temp)}°C`;
-      w.querySelector(".wname").textContent = `${weatherCfg.name || ""} · ${desc}`;
+      w.querySelector(".wtemp").textContent = `${weather.temp.toFixed(1)}°C`;
+      const wi = w.querySelector(".wicon"); wi.innerHTML = svgIcon(icon); wi.title = desc;
     }
   }
   setInterval(() => loadWeather(true), 15 * 60000);
@@ -317,10 +367,10 @@
       np.querySelector(".title").textContent = m ? m.title : "재생 중인 음악 없음";
       np.querySelector(".artist").textContent = m ? m.artist : "";
       np.querySelector(".album").textContent = m ? [m.album, m.app].filter(Boolean).join(" · ") : "";
-      np.querySelector(".state").textContent = !m ? "" : m.status === "playing" ? "▶ 재생 중" : m.status === "paused" ? "❚❚ 일시정지" : m.status;
+      np.querySelector(".state").textContent = !m ? "" : m.status === "playing" ? "재생 중" : m.status === "paused" ? "일시정지" : m.status;
       const art = np.querySelector(".art");
       art.style.backgroundImage = m && thumb ? `url("${thumb}")` : "";
-      art.textContent = m && thumb ? "" : "♪";
+      art.innerHTML = m && thumb ? "" : svgIcon("music");
       np.querySelector(".bgart").style.backgroundImage = m && thumb ? `url("${thumb}")` : "";
       np.querySelector(".prog").style.visibility = m && m.duration > 0 ? "" : "hidden";
     }
@@ -339,50 +389,85 @@
   }
   setInterval(drawProgress, 500);
 
-  // ---------- 음량 ----------
-  let volume = null;
-  function onVolume(v) { if (!dragging) { volume = v; drawVolume(); } }
+  // ---------- 음량과 볼륨 믹서 ----------
+  let volume = null, mixerApps = [], mixerOpen = false, mixerTimer = null;
+  function onVolume(v) { volume = v; drawVolume(); }
   function drawVolume() {
     const pct = volume ? Math.round(volume.level * 100) : null;
-    const muted = volume && volume.muted;
     document.getElementById("vpct").textContent = pct == null ? "-" : `${pct}%`;
-    document.getElementById("vmuteIcon").textContent = muted ? "🔇" : "🔊";
-    document.getElementById("vmute").classList.toggle("muted", !!muted);
-    for (const v of main.querySelectorAll(".vol")) {
-      v.classList.toggle("muted", !!muted);
-      v.querySelector(".vicon").textContent = muted ? "🔇" : "🔊";
-      v.querySelector(".pct").textContent = pct == null ? "-" : `${pct}%`;
-      v.querySelector(".fill").style.width = `${pct || 0}%`;
-      v.querySelector(".knob").style.left = `${pct || 0}%`;
+    const vc = document.getElementById("vcell");
+    vc.classList.toggle("muted", !!(volume && volume.muted));
+    vc.querySelector(".vi").innerHTML = svgIcon(volume && volume.muted ? "volume-off" : "volume");
+    if (mixerOpen && !dragging) drawMixer();
+  }
+  function openMixer(open) {
+    mixerOpen = open;
+    document.getElementById("mixer").classList.toggle("open", open);
+    clearInterval(mixerTimer);
+    if (open) {
+      send({ type: "mixer_open" });
+      mixerTimer = setInterval(() => send({ type: "mixer_open" }), 10000);  // 열려 있는 동안 앱 목록을 계속 받는다
+      drawMixer();
     }
+  }
+  function onMixer(m) { mixerApps = Array.isArray(m.apps) ? m.apps : []; if (mixerOpen && !dragging) drawMixer(); }
+  function drawSlider(row, level, muted) {
+    const pct = Math.round(level * 100);
+    row.classList.toggle("muted", !!muted);
+    row.querySelector(".fill").style.width = `${pct}%`;
+    row.querySelector(".knob").style.left = `${pct}%`;
+    row.querySelector(".pct").textContent = `${pct}%`;
+    row.querySelector(".mute").innerHTML = svgIcon(muted ? "volume-off" : "volume");
+  }
+  function mixerRow(app, name, level, muted, master) {
+    const row = el("div", "mrow" + (master ? " master" : ""));
+    const mute = el("button", "mute"); mute.dataset.hit = "mute"; mute.dataset.app = app;
+    const slider = el("div", "slider"); slider.dataset.hit = "slider"; slider.dataset.app = app;
+    const track = el("div", "track"); track.append(el("div", "fill"), el("div", "knob")); slider.append(track);
+    row.append(mute, el("div", "nm", name), slider, el("div", "pct"));
+    drawSlider(row, level, muted);
+    return row;
+  }
+  function drawMixer() {
+    const rows = document.getElementById("mxrows");
+    rows.innerHTML = "";
+    rows.append(mixerRow("master", "전체 음량", volume ? volume.level : 0, volume && volume.muted, true));
+    const apps = mixerApps.slice(0, 7);
+    if (!apps.length) rows.append(el("div", "none", "소리를 내는 앱이 없어요"));
+    for (const a of apps) rows.append(mixerRow(String(a.id), a.name, a.level, a.muted, false));
   }
 
   // ---------- 하드웨어 상태바 ----------
   const N = 60;
   const series = { cpu: [], gpu: [], ram: [], down: [], up: [], ping: [] };
-  const COLORS = { cpu: "#2ecc71", gpu: "#bdc3c7", ram: "#e74c3c", down: "#ecf0f1", up: "#2ecc71", ping: "#27ae60" };
+  const COLORS = { cpu: "#3ddc84", gpu: "#7cc4ff", ram: "#ff6b6b", down: "#e8ecf3", up: "#3ddc84", ping: "#3ddc84" };
   const cells = {};
   for (const c of document.querySelectorAll("#bar .cell")) cells[c.dataset.m] = c;
   function push(k, v) { const s = series[k]; s.push(v); if (s.length > N) s.shift(); }
-  const setF = (k, f, text) => { const n = cells[k].querySelector(`[data-f="${f}"]`); if (n) n.textContent = text; };
+  // 숫자와 단위만 넣으므로 innerHTML을 써도 안전하다 (외부 글자는 넣지 않는다)
+  const setF = (k, f, html) => { const n = cells[k].querySelector(`[data-f="${f}"]`); if (n) n.innerHTML = html; };
   const num = (v, d = 0) => (v == null || isNaN(v) ? null : Number(v).toFixed(d));
+  const big = (v, unit) => v == null ? "-" : `${v}<small>${unit}</small>`;
   function rate(bps) {
     if (bps == null) return "-";
-    if (bps >= 1e9) return (bps / 1e9).toFixed(2) + "Gbps";
-    if (bps >= 1e6) return (bps / 1e6).toFixed(2) + "Mbps";
-    return (bps / 1e3).toFixed(0) + "Kbps";
+    if (bps >= 1e9) return big((bps / 1e9).toFixed(2), "Gbps");
+    if (bps >= 1e6) return big((bps / 1e6).toFixed(bps >= 1e8 ? 0 : 1), "Mbps");
+    return big((bps / 1e3).toFixed(0), "Kbps");
   }
   function onStats(s) {
     const cpu = s.cpu || {}, gpu = s.gpu || {}, ram = s.ram || {}, net = s.net || {};
     push("cpu", cpu.pct); push("gpu", gpu.pct); push("ram", ram.pct);
     push("down", net.down_bps); push("up", net.up_bps);
-    setF("cpu", "temp", cpu.temp != null ? `${num(cpu.temp)}°C` : "-");
-    setF("cpu", "val", [cpu.pct != null ? `${num(cpu.pct, 1)}%` : null, cpu.power != null ? `${num(cpu.power, 1)}W` : null].filter(Boolean).join("  ") || "-");
-    setF("gpu", "temp", gpu.temp != null ? `${num(gpu.temp)}°C` : "-");
-    setF("gpu", "val", [gpu.pct != null ? `${num(gpu.pct)}%` : null, gpu.power != null ? `${num(gpu.power, 1)}W` : null].filter(Boolean).join("  ") || "-");
-    setF("ram", "val", ram.pct != null ? `${num(ram.pct, 1)}%  ${num(ram.used_gb, 1)}GB` : "-");
-    setF("down", "val", rate(net.down_bps));
-    setF("up", "val", rate(net.up_bps));
+    setF("cpu", "temp", cpu.temp != null ? `${num(cpu.temp)}°C` : "");
+    setF("cpu", "big", big(num(cpu.pct, 1), "%"));
+    setF("cpu", "sub", cpu.power != null ? `${num(cpu.power, 1)} W` : "&nbsp;");
+    setF("gpu", "temp", gpu.temp != null ? `${num(gpu.temp)}°C` : "");
+    setF("gpu", "big", big(num(gpu.pct), "%"));
+    setF("gpu", "sub", gpu.power != null ? `${num(gpu.power, 1)} W` : "&nbsp;");
+    setF("ram", "big", big(num(ram.pct, 1), "%"));
+    setF("ram", "sub", ram.used_gb != null ? `${num(ram.used_gb, 1)} / ${num(ram.total_gb, 0)} GB` : "&nbsp;");
+    setF("down", "big", rate(net.down_bps));
+    setF("up", "big", rate(net.up_bps));
     drawSparks();
   }
   function drawSpark(k) {
@@ -398,15 +483,11 @@
     if (s.length < 2) return;
     const pctScale = k === "cpu" || k === "gpu" || k === "ram";
     const max = pctScale ? 100 : Math.max(...s, k === "ping" ? 50 : 1e6);
-    // 최신 값이 오른쪽 끝에 오도록 그린다
-    const off = N - s.length, xAt = (i) => ((i + off) / (N - 1)) * w;
+    const off = N - s.length, xAt = (i) => ((i + off) / (N - 1)) * w;  // 최신 값이 오른쪽 끝
     g.beginPath();
-    s.forEach((v, i) => {
-      const y = h - (v / max) * (h - 2) - 1;
-      if (i === 0) g.moveTo(xAt(i), y); else g.lineTo(xAt(i), y);
-    });
+    s.forEach((v, i) => { const y = h - (v / max) * (h - 1); if (i === 0) g.moveTo(xAt(i), y); else g.lineTo(xAt(i), y); });
     g.lineTo(w, h); g.lineTo(xAt(0), h); g.closePath();
-    g.fillStyle = COLORS[k]; g.globalAlpha = 0.85; g.fill(); g.globalAlpha = 1;
+    g.fillStyle = COLORS[k]; g.fill();
   }
   function drawSparks() { for (const k in series) drawSpark(k); }
 
@@ -417,7 +498,9 @@
     const ms = Date.now() - pingSentAt;
     pingSentAt = 0;
     push("ping", ms);
-    setF("ping", "val", `${ms}ms`);
+    setF("ping", "big", big(ms, "ms"));
+    const s = series.ping.filter((v) => v != null);
+    setF("ping", "sub", s.length > 1 ? `평균 ${Math.round(s.reduce((a, b) => a + b, 0) / s.length)} ms` : "&nbsp;");
     drawSpark("ping");
   }
 
@@ -479,6 +562,7 @@
         hb();
         clearInterval(hbTimer);
         hbTimer = setInterval(hb, HB_MS);
+        if (mixerOpen) send({ type: "mixer_open" });
       };
       sock.onmessage = (e) => { try { onMessage(JSON.parse(e.data)); } catch (_) {} };
       sock.onclose = () => { clearInterval(hbTimer); setStatus("PC 연결 끊김", false); later(); };
